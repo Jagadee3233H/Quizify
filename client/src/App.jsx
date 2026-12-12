@@ -1,0 +1,139 @@
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { useAuth } from './context/AuthContext';
+import { StudentLayout, HostLayout, AdminLayout, AuthLayout } from './components/layout/index.js';
+import ProtectedRoute from './routes/ProtectedRoute';
+import { roleGuards } from './routes/roleGuards';
+
+// Pages - Auth
+import Login from './pages/auth/Login';
+import Register from './pages/auth/Register';
+import ForgotPassword from './pages/auth/ForgotPassword';
+
+// Pages - Student
+import StudentDashboard from './pages/student/StudentDashboard';
+import ExploreQuizzes from './pages/student/ExploreQuizzes';
+import QuizDetail from './pages/student/QuizDetail';
+import QuizAttempt from './pages/student/QuizAttempt';
+import QuizResult from './pages/student/QuizResult';
+import QuizHistory from './pages/student/QuizHistory';
+import PerformanceAnalytics from './pages/student/PerformanceAnalytics';
+import StudentProfile from './pages/student/StudentProfile';
+
+// Pages - Host
+import HostDashboard from './pages/host/HostDashboard';
+import HostQuizList from './pages/host/QuizList';
+import CreateQuiz from './pages/host/CreateQuiz';
+import EditQuiz from './pages/host/EditQuiz';
+import ManageQuestions from './pages/host/ManageQuestions';
+import QuizPerformance from './pages/host/QuizPerformance';
+import HostProfile from './pages/host/HostProfile';
+
+// Pages - Live
+import CreateLiveSession from './pages/live/CreateLiveSession';
+import JoinLiveSession from './pages/live/JoinLiveSession';
+import LiveWaitingRoom from './pages/live/LiveWaitingRoom';
+import LiveQuizInterface from './pages/live/LiveQuizInterface';
+import LiveResult from './pages/live/LiveResult';
+
+// Pages - Admin
+import AdminDashboard from './pages/admin/AdminDashboard';
+import HostManagement from './pages/admin/HostManagement';
+import PlatformStatistics from './pages/admin/PlatformStatistics';
+import UserManagement from './pages/admin/UserManagement';
+
+// Landing
+import Landing from './pages/Landing';
+
+function AppRoutes() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center">
+            <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+          </div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Routes>
+      {/* Public Routes */}
+      <Route path="/" element={<Landing />} />
+      <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
+      <Route path="/register" element={<AuthLayout><Register /></AuthLayout>} />
+      <Route path="/forgot-password" element={<AuthLayout><ForgotPassword /></AuthLayout>} />
+
+      {/* Live Quiz - Public Join */}
+      <Route path="/live/join/:pin" element={<JoinLiveSession />} />
+      <Route path="/live/waiting/:sessionId" element={<LiveWaitingRoom />} />
+      <Route path="/live/quiz/:sessionId" element={<LiveQuizInterface />} />
+      <Route path="/live/result/:sessionId" element={<LiveResult />} />
+
+      {/* Student Routes */}
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={roleGuards.student}>
+            <StudentLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="dashboard" element={<StudentDashboard />} />
+        <Route path="explore" element={<ExploreQuizzes />} />
+        <Route path="quizzes/:id" element={<QuizDetail />} />
+        <Route path="attempt/:quizId" element={<QuizAttempt />} />
+        <Route path="result/:attemptId" element={<QuizResult />} />
+        <Route path="history" element={<QuizHistory />} />
+        <Route path="analytics" element={<PerformanceAnalytics />} />
+        <Route path="profile" element={<StudentProfile />} />
+      </Route>
+
+      {/* Host Routes */}
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={roleGuards.host}>
+            <HostLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="host/dashboard" element={<HostDashboard />} />
+        <Route path="host/quizzes" element={<HostQuizList />} />
+        <Route path="host/quizzes/create" element={<CreateQuiz />} />
+        <Route path="host/quizzes/:id/edit" element={<EditQuiz />} />
+        <Route path="host/quizzes/:id/questions" element={<ManageQuestions />} />
+        <Route path="host/quizzes/:id/performance" element={<QuizPerformance />} />
+        <Route path="host/live" element={<CreateLiveSession />} />
+        <Route path="host/live/:sessionId" element={<LiveWaitingRoom />} />
+        <Route path="host/profile" element={<HostProfile />} />
+      </Route>
+
+      {/* Admin Routes */}
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={roleGuards.admin}>
+            <AdminLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="admin" element={<AdminDashboard />} />
+        <Route path="admin/users" element={<UserManagement />} />
+        <Route path="admin/hosts" element={<HostManagement />} />
+        <Route path="admin/statistics" element={<PlatformStatistics />} />
+        <Route path="admin/live-sessions" element={<UserManagement />} />
+      </Route>
+
+      {/* 404 */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return <AppRoutes />;
+}

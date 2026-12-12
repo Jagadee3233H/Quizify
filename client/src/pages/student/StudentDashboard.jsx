@@ -1,0 +1,242 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  BookOpen,
+  Award,
+  TrendingUp,
+  Clock,
+  ArrowRight,
+  Activity,
+  BarChart3,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { studentApi } from '../../services/studentApi';
+import toast from '../../components/ui/Toast';
+import Card from '../../components/ui/Card';
+import Badge from '../../components/ui/Badge';
+import Button from '../../components/ui/Button';
+import Avatar from '../../components/ui/Avatar';
+import Chart from '../../components/ui/Chart';
+import { formatTime, getTimeAgo } from '../../utils/helpers';
+
+const statCards = [
+  { icon: BookOpen, label: 'Quizzes Available', key: 'totalQuizzesAvailable', color: 'primary' },
+  { icon: Award, label: 'Quizzes Attempted', key: 'quizzesAttempted', color: 'success' },
+  { icon: TrendingUp, label: 'Average Score', key: 'averageScore', color: 'warning', suffix: '%' },
+  { icon: Clock, label: 'Best Performance', key: 'bestPerformance', color: 'secondary', suffix: '%' },
+];
+
+export default function StudentDashboard() {
+  const { user } = useAuth();
+  const [dashboardData, setDashboardData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [recentActivity, setRecentActivity] = useState([]);
+  const [performanceData, setPerformanceData] = useState(null);
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+
+  const fetchDashboardData = async () => {
+    try {
+      const [dashboardRes, analyticsRes] = await Promise.all([
+        studentApi.getDashboard(),
+        studentApi.getPerformanceAnalytics(),
+      ]);
+      setDashboardData(dashboardRes.data.data);
+      setRecentActivity(dashboardRes.data.data.recentActivity || []);
+      setPerformanceData(analyticsRes.data.data);
+    } catch (error) {
+      toast.error('Failed to load dashboard data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center animate-pulse" />
+          <p className="text-gray-600">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      {/* Welcome Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-display font-bold text-gray-900">
+            Welcome back, {user?.name?.split(' ')[0] || 'Student'}!
+          </h1>
+          <p className="text-gray-600 mt-1">Here's your learning overview</p>
+        </div>
+        <div className="flex gap-3">
+          <Link to="/explore">
+            <Button leftIcon={<BookOpen className="w-4 h-4" />}>
+              Explore Quizzes
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      {/* Stats Grid */}
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {statCards.map((stat) => (
+          <Card key={stat.key} hover>
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-500">{stat.label}</p>
+                <p className="text-3xl font-bold text-gray-900 mt-1 flex items-baseline gap-1">
+                  {dashboardData?.[stat.key] ?? 0}
+                  {stat.suffix && <span className="text-2xl">{stat.suffix}</span>}
+                </p>
+              </div>
+              <div className={`w-12 h-12 rounded-xl bg-${stat.color}-100 text-${stat.color}-600 flex items-center justify-center`}>
+                <stat.icon className="w-6 h-6" />
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {/* Main Content */}
+      <div className="grid lg:grid-cols-3 gap-6">
+        {/* Recent Activity */}
+        <Card className="lg:col-span-2">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="section-title">Recent Activity</h2>
+            <Link to="/history" className="text-sm text-primary-600 hover:text-primary-700 font-medium flex items-center gap-1">
+              View all <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          {recentActivity.length === 0 ? (
+            <div className="empty-state">
+              <Activity className="empty-state-icon" />
+              <h3 className="empty-state-title">No recent activity</h3>
+              <p className="empty-state-description">Start taking quizzes to see your activity here</p>
+              <Link to="/explore">
+                <Button leftIcon={<BookOpen className="w-4 h-4" />}>Explore Quizzes</Button>
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {recentActivity.slice(0, 5).map((activity, index) => (
+                <div key={index} className="flex items-center gap-4 p-3 rounded-xl hover:bg-gray-50 transition-colors">
+                  <div className="w-10 h-10 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center flex-shrink-0">
+                    <BookOpen className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-gray-900 truncate">{activity.quizId?.title}</p>
+                    <p className="text-sm text-gray-500 flex items-center gap-2">
+                      <span>{activity.quizId?.subject}</span>
+                      <span className="text-gray-300">•</span>
+                      <span>{getTimeAgo(activity.submittedAt)}</span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Badge variant={activity.percentage >= 70 ? 'success' : activity.percentage >= 50 ? 'warning' : 'error'}>
+                      {activity.percentage}%
+                    </Badge>
+                    <Link to={`/result/${activity._id}`} className="text-primary-600 hover:text-primary-700 text-sm font-medium">
+                      View
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        {/* Performance Chart & Quick Actions */}
+        <div className="space-y-6">
+          {/* Performance Trend */}
+          <Card>
+            <h2 className="section-title mb-4">Performance Trend</h2>
+            {performanceData?.recentPerformance?.length > 0 ? (
+              <Chart
+                type="line"
+                data={performanceData.recentPerformance.slice(-10).map((p, i) => ({
+                  date: new Date(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                  score: p.score,
+                }))}
+                xKey="date"
+                yKeys={['score']}
+                height={250}
+                colors={['#6366f1']}
+                curveType="natural"
+                showGrid
+                showTooltip
+              />
+            ) : (
+              <div className="empty-state h-[250px]">
+                <BarChart3 className="empty-state-icon" />
+                <h3 className="empty-state-title">No performance data</h3>
+                <p className="empty-state-description">Complete quizzes to see your performance trend</p>
+              </div>
+            )}
+          </Card>
+
+          {/* Quick Actions */}
+          <Card>
+            <h2 className="section-title mb-4">Quick Actions</h2>
+            <div className="space-y-3">
+              <Link to="/explore" className="block">
+                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<BookOpen className="w-5 h-5" />}>
+                  <div>
+                    <p className="font-medium text-gray-900">Explore Quizzes</p>
+                    <p className="text-sm text-gray-500">Browse and start new quizzes</p>
+                  </div>
+                </Button>
+              </Link>
+              <Link to="/history" className="block">
+                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<Activity className="w-5 h-5" />}>
+                  <div>
+                    <p className="font-medium text-gray-900">Quiz History</p>
+                    <p className="text-sm text-gray-500">Review your past attempts</p>
+                  </div>
+                </Button>
+              </Link>
+              <Link to="/analytics" className="block">
+                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<BarChart3 className="w-5 h-5" />}>
+                  <div>
+                    <p className="font-medium text-gray-900">Performance Analytics</p>
+                    <p className="text-sm text-gray-500">View detailed insights</p>
+                  </div>
+                </Button>
+              </Link>
+            </div>
+          </Card>
+
+          {/* Subject Performance */}
+          {performanceData?.subjectWisePerformance?.length > 0 && (
+            <Card>
+              <h2 className="section-title mb-4">Subject Performance</h2>
+              <div className="space-y-4">
+                {performanceData.subjectWisePerformance.slice(0, 5).map((subject, index) => (
+                  <div key={index}>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-sm font-medium text-gray-900">{subject.subject}</span>
+                      <span className="text-sm text-gray-500">{subject.averageScore}% avg</span>
+                    </div>
+                    <div className="progress-bar">
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${subject.averageScore}%` }}
+                      />
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">{subject.attempts} attempts</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

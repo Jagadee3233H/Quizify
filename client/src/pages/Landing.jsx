@@ -1,0 +1,197 @@
+import { Link } from 'react-router-dom';
+import { ArrowRight, CheckCircle, Users, Zap, BarChart3, Shield, BookOpen, Trophy } from 'lucide-react';
+import Button from '../components/ui/Button';
+
+const features = [
+  {
+    icon: BookOpen,
+    title: 'Create Quizzes',
+    description: 'Build engaging quizzes with multiple choice questions, customizable difficulty, and rich media support.',
+  },
+  {
+    icon: Zap,
+    title: 'Live Competitions',
+    description: 'Host real-time quiz competitions with PIN-based joining, live leaderboards, and instant results.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Performance Analytics',
+    description: 'Track student progress with detailed analytics, subject-wise performance, and historical trends.',
+  },
+  {
+    icon: Users,
+    title: 'Role-Based Access',
+    description: 'Separate dashboards for students, quiz creators, and administrators with tailored features.',
+  },
+  {
+    icon: Trophy,
+    title: 'Gamified Learning',
+    description: 'Make learning fun with points, rankings, achievements, and competitive quiz sessions.',
+  },
+  {
+    icon: Shield,
+    title: 'Secure & Private',
+    description: 'Enterprise-grade security with JWT authentication, role-based access control, and data encryption.',
+  },
+];
+
+const stats = [
+  { value: '10K+', label: 'Quizzes Created' },
+  { value: '50K+', label: 'Active Students' },
+  { value: '1M+', label: 'Questions Answered' },
+  { value: '99.9%', label: 'Uptime Guarantee' },
+];
+
+export default function Landing() {
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
+      {/* Hero Section */}
+      <section className="relative overflow-hidden">
+        <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-5" />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-32">
+          <div className="text-center max-w-3xl mx-auto">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-50 text-primary-700 text-sm font-medium mb-8 animate-fade-in">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-primary-500"></span>
+              </span>
+              New: Live Quiz Competitions Now Available!
+            </div>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-bold text-gray-900 mb-6 animate-slide-up">
+              Interactive Learning{' '}
+              <span className="gradient-text">Through Quizzes</span>
+            </h1>
+            <p className="text-lg sm:text-xl text-gray-600 mb-10 max-w-2xl mx-auto animate-slide-up" style={{ animationDelay: '100ms' }}>
+              Create engaging quizzes, host live competitions, track student performance, and make learning fun and interactive with Quizify.
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-slide-up" style={{ animationDelay: '200ms' }}>
+              <Link to="/register">
+                <Button size="lg" leftIcon={<ArrowRight className="w-5 h-5" />}>
+                  Get Started Free
+                </Button>
+              </Link>
+              <Link to="/login">
+                <Button variant="outline" size="lg">
+                  Sign In
+                </Button>
+              </Link>
+            </div>
+          </div>
+
+          {/* Stats */}
+          <div className="mt-20 grid grid-cols-2 md:grid-cols-4 gap-8 animate-fade-in" style={{ animationDelay: '300ms' }}>
+            {stats.map((stat, index) => (
+              <div key={stat.label} className="text-center">
+                <div className="text-3xl sm:text-4xl font-display font-bold text-gray-900 mb-1">{stat.value}</div>
+                <div className="text-gray-600">{stat.label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Features Section */}
+      <section className="py-20 sm:py-28 bg-white">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-16">
+            <h2 className="text-3xl sm:text-4xl font-display font-bold text-gray-900 mb-4">
+              Everything You Need for Interactive Learning
+            </h2>
+            <p className="text-lg text-gray-600">
+              Powerful features designed for educators and learners alike.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {features.map((feature, index) => (
+              <div
+                key={feature.title}
+                className="card p-6 hover:shadow-card-hover transition-all duration-300 animate-fade-in"
+                style={{ animationDelay: `${index * 100}ms` }}
+              >
+                <div className="w-12 h-12 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center mb-4">
+                  <feature.icon className="w-6 h-6" />
+                </div>
+                <h3 className="text-xl font-semibold text-gray-900 mb-2">{feature.title}</h3>
+                <p className="text-gray-600">{feature.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA Section */}
+      <section className="py-20 sm:py-28 bg-gradient-to-br from-primary-600 via-primary-700 to-secondary-700 relative overflow-hidden">
+        <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-10" />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
+          <h2 className="text-3xl sm:text-4xl font-display font-bold text-white mb-4">
+            Ready to Transform Learning?
+          </h2>
+          <p className="text-lg text-primary-100 mb-8 max-w-2xl mx-auto">
+            Join thousands of educators and students using Quizify to make learning engaging and effective.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <Link to="/register">
+              <Button variant="secondary" size="xl" leftIcon={<ArrowRight className="w-5 h-5" />}>
+                Start Free Trial
+              </Button>
+            </Link>
+            <Link to="/login">
+              <Button variant="outline" size="xl" className="border-white text-white hover:bg-white/10">
+                Sign In
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="bg-gray-900 text-gray-400 py-12">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid md:grid-cols-4 gap-8 mb-8">
+            <div>
+              <Link to="/" className="flex items-center gap-2 mb-4">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center">
+                  <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                  </svg>
+                </div>
+                <span className="font-display font-bold text-xl text-white">Quizify</span>
+              </Link>
+              <p className="text-sm max-w-xs">Making learning interactive through quizzes.</p>
+            </div>
+            <div>
+              <h4 className="font-semibold text-white mb-4">Product</h4>
+              <ul className="space-y-2 text-sm">
+                <li><Link to="/explore" className="hover:text-white transition-colors">Explore Quizzes</Link></li>
+                <li><Link to="/host/quizzes/create" className="hover:text-white transition-colors">Create Quiz</Link></li>
+                <li><Link to="/host/live" className="hover:text-white transition-colors">Live Quiz</Link></li>
+                <li><Link to="/analytics" className="hover:text-white transition-colors">Analytics</Link></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold text-white mb-4">Company</h4>
+              <ul className="space-y-2 text-sm">
+                <li><Link href="#" className="hover:text-white transition-colors">About Us</Link></li>
+                <li><Link href="#" className="hover:text-white transition-colors">Careers</Link></li>
+                <li><Link href="#" className="hover:text-white transition-colors">Blog</Link></li>
+                <li><Link href="#" className="hover:text-white transition-colors">Contact</Link></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold text-white mb-4">Legal</h4>
+              <ul className="space-y-2 text-sm">
+                <li><Link href="#" className="hover:text-white transition-colors">Privacy Policy</Link></li>
+                <li><Link href="#" className="hover:text-white transition-colors">Terms of Service</Link></li>
+                <li><Link href="#" className="hover:text-white transition-colors">Cookie Policy</Link></li>
+              </ul>
+            </div>
+          </div>
+          <div className="border-t border-gray-800 pt-8 text-center text-sm">
+            <p>&copy; 2026 Quizify. All rights reserved.</p>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

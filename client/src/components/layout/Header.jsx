@@ -1,0 +1,190 @@
+import { useState } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Menu, X, Sun, Moon, LogOut, User, Settings, Bell, ChevronDown } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
+import Button from '../ui/Button';
+import Avatar from '../ui/Avatar';
+import toast from '../ui/Toast';
+
+const Header = ({ variant = 'default' }) => {
+  const { user, logout, isAuthenticated } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      toast.success('Logged out successfully');
+      navigate('/login');
+    } catch (error) {
+      toast.error('Logout failed');
+    }
+  };
+
+  const navigation = [
+    { name: 'Dashboard', href: '/dashboard', roles: ['student', 'host', 'admin'] },
+    { name: 'Explore', href: '/explore', roles: ['student'] },
+    { name: 'History', href: '/history', roles: ['student'] },
+    { name: 'Analytics', href: '/analytics', roles: ['student'] },
+    { name: 'My Quizzes', href: '/host/quizzes', roles: ['host'] },
+    { name: 'Create Quiz', href: '/host/quizzes/create', roles: ['host'] },
+    { name: 'Live Quiz', href: '/host/live', roles: ['host'] },
+    { name: 'Admin', href: '/admin', roles: ['admin'] },
+  ];
+
+  const userNavItems = navigation.filter(item =>
+    !isAuthenticated || item.roles.includes(user?.role)
+  );
+
+  const isActive = (href) => location.pathname === href || (href !== '/' && location.pathname.startsWith(href));
+
+  return (
+    <header className={`sticky top-0 z-40 ${variant === 'transparent' ? 'bg-transparent' : 'bg-white/90 backdrop-blur-lg border-b border-gray-100'}`}>
+      <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
+        <div className="flex h-16 items-center justify-between">
+          <div className="flex items-center gap-8">
+            <Link to="/" className="flex items-center gap-2" aria-label="Quizify Home">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center">
+                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+              </div>
+              <span className="font-display font-bold text-xl text-gray-900">Quizify</span>
+            </Link>
+
+            <div className="hidden md:flex md:gap-1">
+              {userNavItems.map((item) => (
+                <Link
+                  key={item.name}
+                  to={item.href}
+                  className={`px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
+                    isActive(item.href)
+                      ? 'bg-primary-50 text-primary-700'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                  }`}
+                >
+                  {item.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={toggleTheme}
+              className="p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            >
+              {theme === 'light' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+            </button>
+
+            {isAuthenticated ? (
+              <div className="relative">
+                <button
+                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-gray-100 transition-colors"
+                  aria-expanded={userMenuOpen}
+                  aria-haspopup="true"
+                >
+                  <Avatar name={user?.name} src={user?.profileImage} size="sm" />
+                  <span className="hidden sm:block text-sm font-medium text-gray-700">{user?.name}</span>
+                  <ChevronDown className="w-4 h-4 text-gray-400" />
+                </button>
+
+                {userMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-50 animate-scale-in">
+                    <div className="px-4 py-3 border-b border-gray-100">
+                      <p className="font-medium text-gray-900">{user?.name}</p>
+                      <p className="text-sm text-gray-500">{user?.email}</p>
+                      <Badge variant="outlinePrimary" className="mt-1">{user?.role}</Badge>
+                    </div>
+                    <Link
+                      to="/profile"
+                      className="dropdown-item"
+                      onClick={() => setUserMenuOpen(false)}
+                    >
+                      <User className="w-4 h-4" />
+                      Profile
+                    </Link>
+                    <Link
+                      to="/settings"
+                      className="dropdown-item"
+                      onClick={() => setUserMenuOpen(false)}
+                    >
+                      <Settings className="w-4 h-4" />
+                      Settings
+                    </Link>
+                    <div className="dropdown-divider" />
+                    <button
+                      onClick={handleLogout}
+                      className="dropdown-item w-full text-left text-error-600"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      Logout
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="hidden sm:flex sm:items-center sm:gap-3">
+                <Link to="/login" className="btn-ghost btn-sm">
+                  Login
+                </Link>
+                <Link to="/register" className="btn-primary btn-sm">
+                  Get Started
+                </Link>
+              </div>
+            )}
+
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="md:hidden p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-menu"
+              aria-label="Toggle menu"
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
+        </div>
+
+        {mobileMenuOpen && (
+          <div id="mobile-menu" className="md:hidden py-4 border-t border-gray-100 animate-slide-down">
+            <div className="flex flex-col gap-2">
+              {userNavItems.map((item) => (
+                <Link
+                  key={item.name}
+                  to={item.href}
+                  className={`px-3 py-2.5 rounded-xl text-base font-medium transition-colors ${
+                    isActive(item.href)
+                      ? 'bg-primary-50 text-primary-700'
+                      : 'text-gray-600 hover:bg-gray-50'
+                  }`}
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {item.name}
+                </Link>
+              ))}
+              {!isAuthenticated && (
+                <div className="pt-4 border-t border-gray-100 flex flex-col gap-2">
+                  <Link to="/login" className="btn-outline btn-md w-full" onClick={() => setMobileMenuOpen(false)}>
+                    Login
+                  </Link>
+                  <Link to="/register" className="btn-primary btn-md w-full" onClick={() => setMobileMenuOpen(false)}>
+                    Get Started
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </nav>
+    </header>
+  );
+};
+
+export default Header;
