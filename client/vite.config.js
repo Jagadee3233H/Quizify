@@ -13,8 +13,8 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: './src/test/setup.js',
-    include: ['src/**/*.{test,spec}.{js,jsx}'],
-    exclude: ['node_modules', 'dist'],
+    include: ['tests/unit/**/*.{test,spec}.{js,jsx}'],
+    exclude: ['node_modules', 'dist', 'tests/e2e'],
   },
   server: {
     port: 5173,
