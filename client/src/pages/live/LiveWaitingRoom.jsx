@@ -9,6 +9,7 @@ import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import Avatar from '../../components/ui/Avatar';
+import Loader from '../../components/ui/Loader';
 import { getTimeAgo } from '../../utils/helpers';
 
 export default function LiveWaitingRoom() {

@@ -8,6 +8,7 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Chart from '../../components/ui/Chart';
 import Avatar from '../../components/ui/Avatar';
+import Loader from '../../components/ui/Loader';
 import { formatTime, getTimeAgo } from '../../utils/helpers';
 
 export default function LiveResult() {

@@ -5,9 +5,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import Button from '../ui/Button';
 import Avatar from '../ui/Avatar';
+import Badge from '../ui/Badge';
 import toast from '../ui/Toast';
 
-const Header = ({ variant = 'default' }) => {
+const Header = ({ variant = 'default', onSidebarOpen }) => {
   const { user, logout, isAuthenticated } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -25,8 +26,22 @@ const Header = ({ variant = 'default' }) => {
     }
   };
 
+  const dashboardHref =
+    user?.role === 'host'
+      ? '/host/dashboard'
+      : user?.role === 'admin'
+      ? '/admin'
+      : '/dashboard';
+
+  const profileHref =
+    user?.role === 'host'
+      ? '/host/profile'
+      : user?.role === 'admin'
+      ? '/admin'
+      : '/profile';
+
   const navigation = [
-    { name: 'Dashboard', href: '/dashboard', roles: ['student', 'host', 'admin'] },
+    { name: 'Dashboard', href: dashboardHref, roles: ['student', 'host', 'admin'] },
     { name: 'Explore', href: '/explore', roles: ['student'] },
     { name: 'History', href: '/history', roles: ['student'] },
     { name: 'Analytics', href: '/analytics', roles: ['student'] },
@@ -46,8 +61,17 @@ const Header = ({ variant = 'default' }) => {
     <header className={`sticky top-0 z-40 ${variant === 'transparent' ? 'bg-transparent' : 'bg-white/90 backdrop-blur-lg border-b border-gray-100'}`}>
       <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
         <div className="flex h-16 items-center justify-between">
-          <div className="flex items-center gap-8">
-            <Link to="/" className="flex items-center gap-2" aria-label="Quizify Home">
+          <div className="flex items-center gap-4">
+            {onSidebarOpen && (
+              <button
+                onClick={onSidebarOpen}
+                className="lg:hidden p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                aria-label="Open sidebar"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+            )}
+            <Link to="/" className={`flex items-center gap-2 ${onSidebarOpen ? 'lg:hidden' : ''}`} aria-label="Quizify Home">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center">
                 <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
@@ -103,20 +127,12 @@ const Header = ({ variant = 'default' }) => {
                       <Badge variant="outlinePrimary" className="mt-1">{user?.role}</Badge>
                     </div>
                     <Link
-                      to="/profile"
+                      to={profileHref}
                       className="dropdown-item"
                       onClick={() => setUserMenuOpen(false)}
                     >
                       <User className="w-4 h-4" />
                       Profile
-                    </Link>
-                    <Link
-                      to="/settings"
-                      className="dropdown-item"
-                      onClick={() => setUserMenuOpen(false)}
-                    >
-                      <Settings className="w-4 h-4" />
-                      Settings
                     </Link>
                     <div className="dropdown-divider" />
                     <button

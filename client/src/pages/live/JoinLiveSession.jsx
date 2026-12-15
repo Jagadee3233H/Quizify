@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Users, Loader2, AlertCircle, CheckCircle, Lock } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -8,6 +8,7 @@ import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Badge from '../../components/ui/Badge';
+import Loader from '../../components/ui/Loader';
 
 export default function JoinLiveSession() {
   const { pin } = useParams();

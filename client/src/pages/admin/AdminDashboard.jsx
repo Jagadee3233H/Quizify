@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Users, BookOpen, Award, Zap, TrendingUp, Clock, Download, Filter, ChevronDown } from 'lucide-react';
+import { Users, BookOpen, Award, Zap, TrendingUp, Clock, Download, Filter, ChevronDown, CheckCircle } from 'lucide-react';
 import { adminApi } from '../../services/adminApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Chart from '../../components/ui/Chart';
+import Loader from '../../components/ui/Loader';
 import Table from '../../components/ui/Table';
 import { getTimeAgo } from '../../utils/helpers';
 

@@ -9,6 +9,7 @@ import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import Avatar from '../../components/ui/Avatar';
+import Loader from '../../components/ui/Loader';
 import { formatTime } from '../../utils/helpers';
 
 export default function LiveQuizInterface() {

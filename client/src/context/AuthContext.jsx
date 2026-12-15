@@ -1,6 +1,17 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authApi } from '../services/authApi';
 
+// Helper to get token from cookie
+const getCookieToken = () => {
+  const cookieString = document.cookie;
+  const cookies = cookieString.split('; ').reduce((acc, cookie) => {
+    const [key, value] = cookie.split('=');
+    acc[key] = value;
+    return acc;
+  }, {});
+  return cookies.token || null;
+};
+
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -11,7 +22,7 @@ export function AuthProvider({ children }) {
   const fetchUser = useCallback(async () => {
     try {
       const response = await authApi.getMe();
-      setUser(response.data.user);
+      setUser(response.data.data.user);
     } catch (err) {
       setUser(null);
     } finally {
@@ -27,8 +38,11 @@ export function AuthProvider({ children }) {
     setError(null);
     try {
       const response = await authApi.login(credentials);
-      setUser(response.data.user);
-      return response.data;
+      const authData = response.data.data;
+      // Token is set in cookie by server, but also save to localStorage for backward compatibility
+      localStorage.setItem('token', authData.token);
+      setUser(authData.user);
+      return authData;
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed');
       throw err;
@@ -39,8 +53,11 @@ export function AuthProvider({ children }) {
     setError(null);
     try {
       const response = await authApi.register(userData);
-      setUser(response.data.user);
-      return response.data;
+      const authData = response.data.data;
+      // Token is set in cookie by server, but also save to localStorage for backward compatibility
+      localStorage.setItem('token', authData.token);
+      setUser(authData.user);
+      return authData;
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed');
       throw err;
@@ -53,6 +70,9 @@ export function AuthProvider({ children }) {
     } catch (err) {
       // Ignore logout errors
     }
+    // Clear both localStorage and cookies will be cleared by server
+    localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
     setUser(null);
   };
 
@@ -60,8 +80,8 @@ export function AuthProvider({ children }) {
     setError(null);
     try {
       const response = await authApi.updateProfile(profileData);
-      setUser(response.data.user);
-      return response.data;
+      setUser(response.data.data.user);
+      return response.data.data;
     } catch (err) {
       setError(err.response?.data?.message || 'Profile update failed');
       throw err;

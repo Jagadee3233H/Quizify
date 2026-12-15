@@ -5,6 +5,7 @@ dotenv.config();
 export const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: parseInt(process.env.PORT, 10) || 5000,
+  // Allow Vite dynamic ports 5173-5179 for development
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   mongodbUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/quizify',
   jwtSecret: process.env.JWT_SECRET || 'quizify_dev_secret_key_change_in_production',

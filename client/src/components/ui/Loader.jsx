@@ -49,3 +49,4 @@ export const ButtonLoader = ({ size = 'sm', className = '' }) => (
 );
 
 export default Loader;
+export { Loader };

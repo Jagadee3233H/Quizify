@@ -64,8 +64,9 @@ const Chart = forwardRef(
       data,
       margin,
       children: [
-        showGrid && <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />,
+        showGrid && <CartesianGrid key="grid" strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />,
         <XAxis
+          key="x-axis"
           dataKey={xKey}
           stroke="#9ca3af"
           fontSize={12}
@@ -74,14 +75,15 @@ const Chart = forwardRef(
           label={{ value: xAxisLabel, position: 'insideBottom', offset: -10, fontSize: 11, fill: '#9ca3af' }}
         />,
         <YAxis
+          key="y-axis"
           stroke="#9ca3af"
           fontSize={12}
           tickLine={false}
           axisLine={false}
           label={{ value: yAxisLabel, angle: -90, position: 'insideLeft', offset: 10, fontSize: 11, fill: '#9ca3af' }}
         />,
-        showTooltip && <Tooltip content={<CustomTooltip />} />,
-        showLegend && <Legend layout="horizontal" position={legendPosition} />,
+        showTooltip && <Tooltip key="tooltip" content={<CustomTooltip />} />,
+        showLegend && <Legend key="legend" layout="horizontal" position={legendPosition} />,
       ].filter(Boolean),
     };
 

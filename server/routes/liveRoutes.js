@@ -22,9 +22,9 @@ const router = express.Router();
 router.post('/join', validate(joinLiveSessionSchema), joinLiveSession);
 router.get('/:pin', getLiveSession);
 
-// Protected routes - host only
+// Protected routes - host or admin
 router.use(protect);
-router.use(authorize('host'));
+router.use(authorize('host', 'admin'));
 
 router.post('/create', validate(createLiveSessionSchema), createLiveSession);
 router.post('/:sessionId/start', startLiveSession);

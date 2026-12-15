@@ -218,14 +218,16 @@ export const getLiveSession = asyncHandler(async (req, res, next) => {
 
 export const startLiveSession = asyncHandler(async (req, res, next) => {
   const { sessionId } = req.body;
-  const hostId = req.user.id;
+  const userId = req.user.id;
+  const userRole = req.user.role;
 
   const session = await LiveSession.findById(sessionId);
   if (!session) {
     throw new ApiError(404, 'Session not found');
   }
 
-  if (session.hostId.toString() !== hostId) {
+  // Allow admin or session host
+  if (session.hostId.toString() !== userId && userRole !== 'admin') {
     throw new ApiError(403, 'Not authorized to start this session');
   }
 
@@ -264,14 +266,16 @@ export const startLiveSession = asyncHandler(async (req, res, next) => {
 
 export const nextQuestion = asyncHandler(async (req, res, next) => {
   const { sessionId, questionIndex } = req.body;
-  const hostId = req.user.id;
+  const userId = req.user.id;
+  const userRole = req.user.role;
 
   const session = await LiveSession.findById(sessionId);
   if (!session) {
     throw new ApiError(404, 'Session not found');
   }
 
-  if (session.hostId.toString() !== hostId) {
+  // Allow admin or session host
+  if (session.hostId.toString() !== userId && userRole !== 'admin') {
     throw new ApiError(403, 'Not authorized to control this session');
   }
 
@@ -303,14 +307,16 @@ export const nextQuestion = asyncHandler(async (req, res, next) => {
 
 export const pauseLiveSession = asyncHandler(async (req, res, next) => {
   const { sessionId } = req.body;
-  const hostId = req.user.id;
+  const userId = req.user.id;
+  const userRole = req.user.role;
 
   const session = await LiveSession.findById(sessionId);
   if (!session) {
     throw new ApiError(404, 'Session not found');
   }
 
-  if (session.hostId.toString() !== hostId) {
+  // Allow admin or session host
+  if (session.hostId.toString() !== userId && userRole !== 'admin') {
     throw new ApiError(403, 'Not authorized to control this session');
   }
 
@@ -333,14 +339,16 @@ export const pauseLiveSession = asyncHandler(async (req, res, next) => {
 
 export const resumeLiveSession = asyncHandler(async (req, res, next) => {
   const { sessionId } = req.body;
-  const hostId = req.user.id;
+  const userId = req.user.id;
+  const userRole = req.user.role;
 
   const session = await LiveSession.findById(sessionId);
   if (!session) {
     throw new ApiError(404, 'Session not found');
   }
 
-  if (session.hostId.toString() !== hostId) {
+  // Allow admin or session host
+  if (session.hostId.toString() !== userId && userRole !== 'admin') {
     throw new ApiError(403, 'Not authorized to control this session');
   }
 
@@ -368,14 +376,16 @@ export const resumeLiveSession = asyncHandler(async (req, res, next) => {
 
 export const endLiveSession = asyncHandler(async (req, res, next) => {
   const { sessionId } = req.body;
-  const hostId = req.user.id;
+  const userId = req.user.id;
+  const userRole = req.user.role;
 
   const session = await LiveSession.findById(sessionId);
   if (!session) {
     throw new ApiError(404, 'Session not found');
   }
 
-  if (session.hostId.toString() !== hostId) {
+  // Allow admin or session host
+  if (session.hostId.toString() !== userId && userRole !== 'admin') {
     throw new ApiError(403, 'Not authorized to end this session');
   }
 

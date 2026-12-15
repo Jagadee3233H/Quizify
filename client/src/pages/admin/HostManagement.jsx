@@ -10,6 +10,7 @@ import Select from '../../components/ui/Select';
 import Pagination from '../../components/ui/Pagination';
 import Table from '../../components/ui/Table';
 import Modal from '../../components/ui/Modal';
+import Loader from '../../components/ui/Loader';
 import { getTimeAgo } from '../../utils/helpers';
 
 export default function HostManagement() {

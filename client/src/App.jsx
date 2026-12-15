@@ -8,6 +8,7 @@ import { roleGuards } from './routes/roleGuards';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import ForgotPassword from './pages/auth/ForgotPassword';
+import ResetPassword from './pages/auth/ResetPassword';
 
 // Pages - Student
 import StudentDashboard from './pages/student/StudentDashboard';
@@ -40,6 +41,7 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import HostManagement from './pages/admin/HostManagement';
 import PlatformStatistics from './pages/admin/PlatformStatistics';
 import UserManagement from './pages/admin/UserManagement';
+import LiveSessionsManagement from './pages/admin/LiveSessionsManagement';
 
 // Landing
 import Landing from './pages/Landing';
@@ -66,9 +68,14 @@ function AppRoutes() {
     <Routes>
       {/* Public Routes */}
       <Route path="/" element={<Landing />} />
-      <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
-      <Route path="/register" element={<AuthLayout><Register /></AuthLayout>} />
-      <Route path="/forgot-password" element={<AuthLayout><ForgotPassword /></AuthLayout>} />
+
+      {/* Auth Layout Routes */}
+      <Route element={<AuthLayout />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password/:token" element={<ResetPassword />} />
+      </Route>
 
       {/* Live Quiz - Public Join */}
       <Route path="/live/join/:pin" element={<JoinLiveSession />} />
@@ -125,7 +132,7 @@ function AppRoutes() {
         <Route path="admin/users" element={<UserManagement />} />
         <Route path="admin/hosts" element={<HostManagement />} />
         <Route path="admin/statistics" element={<PlatformStatistics />} />
-        <Route path="admin/live-sessions" element={<UserManagement />} />
+        <Route path="admin/live-sessions" element={<LiveSessionsManagement />} />
       </Route>
 
       {/* 404 */}

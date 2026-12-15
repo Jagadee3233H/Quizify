@@ -1,5 +1,6 @@
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
+import cookie from 'cookie';
 import { config } from '../config/env.js';
 import LiveSession from '../models/LiveSession.js';
 import LiveParticipant from '../models/LiveParticipant.js';
@@ -21,7 +22,19 @@ export const initializeSocket = (server) => {
   // Authentication middleware for Socket.IO
   io.use(async (socket, next) => {
     try {
-      const token = socket.handshake.auth.token || socket.handshake.headers.authorization?.split(' ')[1];
+      // Try to get token from auth object (sent by client)
+      let token = socket.handshake.auth.token;
+
+      // Try to get token from Authorization header
+      if (!token) {
+        token = socket.handshake.headers.authorization?.split(' ')[1];
+      }
+
+      // Try to get token from cookies (sent with withCredentials: true)
+      if (!token && socket.handshake.headers.cookie) {
+        const cookies = cookie.parse(socket.handshake.headers.cookie);
+        token = cookies.token;
+      }
 
       if (!token) {
         // Allow anonymous connections for guests (will be validated on join)
@@ -229,7 +242,7 @@ export const initializeSocket = (server) => {
         const { sessionId } = data;
 
         const session = await LiveSession.findById(sessionId);
-        if (!session || session.hostId.toString() !== socket.user?.id) {
+        if (!session || (session.hostId.toString() !== socket.user?.id && socket.user?.role !== 'admin')) {
           socket.emit('error', { code: 'UNAUTHORIZED', message: 'Not authorized' });
           return;
         }
@@ -264,7 +277,7 @@ export const initializeSocket = (server) => {
         const { sessionId } = data;
 
         const session = await LiveSession.findById(sessionId);
-        if (!session || session.hostId.toString() !== socket.user?.id) {
+        if (!session || (session.hostId.toString() !== socket.user?.id && socket.user?.role !== 'admin')) {
           socket.emit('error', { code: 'UNAUTHORIZED', message: 'Not authorized' });
           return;
         }
@@ -295,7 +308,7 @@ export const initializeSocket = (server) => {
         const { sessionId } = data;
 
         const session = await LiveSession.findById(sessionId);
-        if (!session || session.hostId.toString() !== socket.user?.id) {
+        if (!session || (session.hostId.toString() !== socket.user?.id && socket.user?.role !== 'admin')) {
           socket.emit('error', { code: 'UNAUTHORIZED', message: 'Not authorized' });
           return;
         }

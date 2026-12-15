@@ -207,8 +207,13 @@ export const submitQuizAttempt = asyncHandler(async (req, res, next) => {
 
   // Get questions with correct answers for grading
   const questions = await Question.find({ quizId: attempt.quizId })
-    .select('correctAnswer marks')
+    .select('_id correctAnswer marks')
     .lean();
+  const questionsById = new Map(questions.map(question => [question._id.toString(), question]));
+
+  if (!Array.isArray(selectedAnswers)) {
+    throw new ApiError(400, 'Selected answers must be an array');
+  }
 
   // Calculate results
   let correctAnswers = 0;
@@ -216,14 +221,20 @@ export const submitQuizAttempt = asyncHandler(async (req, res, next) => {
   let unanswered = 0;
   let marksObtained = 0;
 
-  const gradedAnswers = selectedAnswers.map((answer, index) => {
-    const question = questions[index];
-    if (!question) return { ...answer, isCorrect: false, marksObtained: 0 };
+  const answersByQuestionId = new Map();
+  for (const answer of selectedAnswers) {
+    if (!answer?.questionId || !questionsById.has(answer.questionId.toString())) {
+      throw new ApiError(400, 'An answer references a question outside this quiz');
+    }
+    answersByQuestionId.set(answer.questionId.toString(), answer.selectedOptionIndex);
+  }
 
-    const isCorrect = answer.selectedOptionIndex === question.correctAnswer;
+  const gradedAnswers = questions.map((question) => {
+    const selectedOptionIndex = answersByQuestionId.get(question._id.toString());
+    const isCorrect = selectedOptionIndex === question.correctAnswer;
     const marks = isCorrect ? question.marks : 0;
 
-    if (answer.selectedOptionIndex === undefined || answer.selectedOptionIndex === null) {
+    if (selectedOptionIndex === undefined || selectedOptionIndex === null) {
       unanswered++;
     } else if (isCorrect) {
       correctAnswers++;
@@ -234,7 +245,7 @@ export const submitQuizAttempt = asyncHandler(async (req, res, next) => {
 
     return {
       questionId: question._id,
-      selectedOptionIndex: answer.selectedOptionIndex,
+      selectedOptionIndex,
       isCorrect,
       marksObtained: marks,
     };

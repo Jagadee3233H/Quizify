@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Loader2, User, Mail, Lock, Shield } from 'lucide-react';
+import { Eye, EyeOff, Loader2, User, Mail, Lock, Shield, AlertCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../../components/ui/Button';
@@ -16,12 +16,13 @@ const passwordRequirements = [
 ];
 
 export default function Register() {
-  const { register: registerUser } = useAuth();
+  const { register: registerUser, error: authError } = useAuth();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [password, setPassword] = useState('');
+  const [localError, setLocalError] = useState(null);
 
   const {
     register,
@@ -34,12 +35,16 @@ export default function Register() {
 
   const onSubmit = async (data) => {
     setIsLoading(true);
+    setLocalError(null);
     try {
       await registerUser(data);
       toast.success('Account created successfully!');
       navigate('/dashboard');
     } catch (error) {
-      // Error handled by auth context
+      // Error is set in auth context, also set local error for immediate display
+      const errorMessage = error.response?.data?.message || 'Registration failed. Please try again.';
+      setLocalError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -53,6 +58,12 @@ export default function Register() {
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+        {(localError || authError) && (
+          <div className="flex items-center gap-2 p-3 bg-error-50 border border-error-200 rounded-xl text-error-600 animate-slide-up" role="alert">
+            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+            <p className="text-sm">{localError || authError}</p>
+          </div>
+        )}
         <Input
           label="Full Name"
           type="text"

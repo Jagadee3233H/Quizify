@@ -1,6 +1,14 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Filter, ChevronDown, BookOpen, Award, Clock, RefreshCw } from 'lucide-react';
+import {
+  Search,
+  Filter,
+  ChevronDown,
+  BookOpen,
+  Award,
+  Clock,
+  RefreshCw,
+} from 'lucide-react';
 import { studentApi } from '../../services/studentApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
@@ -19,11 +27,11 @@ const difficulties = [
 ];
 
 const sortOptions = [
-  { value: 'createdAt', label: 'Newest First' },
-  { value: '-createdAt', label: 'Oldest First' },
-  { value: 'title', label: 'Title (A-Z)' },
-  { value: '-title', label: 'Title (Z-A)' },
-  { value: 'totalMarks', label: 'Highest Marks' },
+  { value: 'createdAt,desc', label: 'Newest First' },
+  { value: 'createdAt,asc', label: 'Oldest First' },
+  { value: 'title,asc', label: 'Title (A-Z)' },
+  { value: 'title,desc', label: 'Title (Z-A)' },
+  { value: 'totalMarks,desc', label: 'Highest Marks' },
 ];
 
 export default function ExploreQuizzes() {
@@ -71,8 +79,9 @@ export default function ExploreQuizzes() {
 
   const fetchFilterOptions = async () => {
     try {
-      // Get all quizzes to extract unique subjects and categories
-      const response = await studentApi.getQuizzes({ limit: 1000 });
+      // Get a reasonable number of quizzes to extract unique subjects and categories
+      // Use the backend's max permitted limit of 50 to avoid validation errors
+      const response = await studentApi.getQuizzes({ limit: 50 });
       const allQuizzes = response.data.data.docs;
       const uniqueSubjects = [...new Set(allQuizzes.map(q => q.subject).filter(Boolean))];
       const uniqueCategories = [...new Set(allQuizzes.map(q => q.category).filter(Boolean))];
@@ -137,40 +146,42 @@ export default function ExploreQuizzes() {
       {/* Filters */}
       <Card className="p-4">
         <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
-          <div className="relative flex-1 max-w-xs">
-            <Search className="absolute left-3 top-[38px] text-gray-400 w-5 h-5" />
+          {/* Search field */}
+          <div className="relative flex-1 flex items-center">
+            <Search className="absolute left-3 text-gray-400 w-5 h-5" />
             <Input
               placeholder="Search quizzes..."
               value={filters.search}
               onChange={handleSearch}
-              className="pl-10"
+              className="pl-10 w-full"
             />
           </div>
 
-          <div className="flex flex-wrap gap-3 w-full lg:w-auto">
+          {/* Filter controls */}
+          <div className="flex flex-wrap gap-3">
             <Select
               options={[{ value: '', label: 'All Subjects' }, ...subjects.map(s => ({ value: s, label: s }))]}
               value={filters.subject}
               onChange={(e) => handleFilterChange('subject', e.target.value)}
-              className="w-full sm:w-48"
+              className="w-40"
             />
             <Select
               options={[{ value: '', label: 'All Categories' }, ...categories.map(c => ({ value: c, label: c }))]}
               value={filters.category}
               onChange={(e) => handleFilterChange('category', e.target.value)}
-              className="w-full sm:w-48"
+              className="w-40"
             />
             <Select
               options={difficulties}
               value={filters.difficulty}
               onChange={(e) => handleFilterChange('difficulty', e.target.value)}
-              className="w-full sm:w-40"
+              className="w-32"
             />
             <Select
-              options={sortOptions.map(o => ({ value: `${o.value},${o.value.startsWith('-') ? 'desc' : 'asc'}`, label: o.label }))}
+              options={sortOptions.map(o => ({ value: o.value, label: o.label }))}
               value={`${filters.sortBy},${filters.sortOrder}`}
               onChange={(e) => handleSortChange(e.target.value)}
-              className="w-full sm:w-48"
+              className="w-40"
             />
           </div>
         </div>
@@ -192,6 +203,7 @@ export default function ExploreQuizzes() {
           ))}
         </div>
       ) : quizzes.length === 0 ? (
+        // Distinguish between no published quizzes, no matching results, and API error
         <Card className="text-center py-12">
           <BookOpen className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-gray-900 mb-2">No quizzes found</h3>

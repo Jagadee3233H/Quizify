@@ -36,8 +36,29 @@ app.use(helmet({
 }));
 
 // CORS configuration
+// Allow all localhost ports 5173-5179 for Vite dev server, plus configured CLIENT_URL
 app.use(cors({
-  origin: config.clientUrl,
+  origin: (origin, cb) => {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return cb(null, true);
+    // Allow localhost with any port 5173-5179 (Vite dev server dynamic ports)
+    if (/^http:\/\/localhost(:\d{4})?$/.test(origin)) {
+      const match = origin.match(/:(\d+)$/);
+      const port = match ? parseInt(match[1]) : undefined;
+      if (!isNaN(port) && port >= 5173 && port <= 5179) {
+        return cb(null, true);
+      }
+    }
+    // Allow localhost without explicit port
+    if (/^http:\/\/localhost(:)?$/.test(origin)) {
+      return cb(null, true);
+    }
+    // Fallback to the configured CLIENT_URL
+    if (origin === config.clientUrl) {
+      return cb(null, true);
+    }
+    cb(new Error('Not allowed by CORS'));
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],

@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Loader2, ArrowLeft } from 'lucide-react';
+import { Mail, Loader2, ArrowLeft, CheckCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { useAuth } from '../../context/AuthContext';
+import { authApi } from '../../services/authApi';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import toast from '../../components/ui/Toast';
 
 export default function ForgotPassword() {
-  const { login } = useAuth();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
@@ -22,14 +21,11 @@ export default function ForgotPassword() {
   const onSubmit = async (data) => {
     setIsLoading(true);
     try {
-      // Call forgot password API
-      // await authApi.forgotPassword(data.email);
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await authApi.forgotPassword(data.email);
       setEmailSent(true);
-      toast.success('Password reset link sent to your email!');
+      toast.success('If an account with that email exists, a password reset link has been sent');
     } catch (error) {
-      toast.error('Failed to send reset link. Please try again.');
+      toast.error(error.response?.data?.message || 'Failed to send reset link. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -39,12 +35,10 @@ export default function ForgotPassword() {
     return (
       <div className="w-full max-w-md text-center">
         <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-success-100 flex items-center justify-center">
-          <svg className="w-8 h-8 text-success-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
+          <CheckCircle className="w-8 h-8 text-success-600" />
         </div>
         <h1 className="text-2xl font-display font-bold text-gray-900 mb-2">Check your email</h1>
-        <p className="text-gray-600 mb-8">We've sent a password reset link to your email address. Please check your inbox and follow the instructions.</p>
+        <p className="text-gray-600 mb-8">If an account with that email exists, a password reset link has been sent. Please check your inbox and follow the instructions.</p>
         <Link to="/login">
           <Button variant="outline" leftIcon={<ArrowLeft className="w-4 h-4" />}>
             Back to Login

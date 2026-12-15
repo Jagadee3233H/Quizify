@@ -10,6 +10,7 @@ import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
 import Badge from '../../components/ui/Badge';
+import Loader from '../../components/ui/Loader';
 
 const accessPolicyOptions = [
   { value: 'unlimited', label: 'Unlimited - Anyone can join multiple times', icon: Users },

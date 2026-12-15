@@ -64,8 +64,8 @@ const AuthLayout = () => {
         </div>
       </div>
 
-      <div className="flex-1 flex items-center justify-center p-4 sm:p-8 lg:p-12">
-        <div className="w-full max-w-md">
+      <div className="flex-1 min-h-screen flex items-center justify-center p-4 sm:p-8 lg:p-12">
+        <div className="w-full max-w-md min-h-full">
           <div className="lg:hidden mb-8">
             <Link to="/" className="flex items-center gap-2 justify-center" aria-label="Quizify Home">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center">

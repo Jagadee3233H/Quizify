@@ -21,13 +21,11 @@ export function SocketProvider({ children }) {
       return;
     }
 
-    // Initialize socket connection
+    // Initialize socket connection - use cookies for auth (same as REST API)
     const newSocket = io(import.meta.env.VITE_API_URL || '', {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
-      auth: {
-        token: localStorage.getItem('token'),
-      },
+      withCredentials: true, // Use cookies for authentication
       autoConnect: true,
     });
 

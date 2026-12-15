@@ -4,6 +4,7 @@ import ApiResponse from '../utils/ApiResponse.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { generateToken, generateRefreshToken, verifyToken } from '../utils/jwt.js';
 import { config } from '../config/env.js';
+import crypto from 'crypto';
 
 const cookieOptions = (rememberMe = false) => ({
   httpOnly: true,
@@ -192,5 +193,70 @@ export const refreshToken = asyncHandler(async (req, res, next) => {
     }
     throw new ApiError(401, 'Invalid refresh token');
   }
+});
+
+export const forgotPassword = asyncHandler(async (req, res, next) => {
+  const { email } = req.body;
+
+  const user = await User.findOne({ email });
+
+  // Always return success to prevent account enumeration
+  // But only send email if user exists
+  if (user) {
+    // Generate reset token
+    const resetToken = user.generateResetPasswordToken();
+    await user.save({ validateBeforeSave: false });
+
+    // TODO: Send email with reset token
+    // For now, log the token in development
+    if (config.nodeEnv === 'development') {
+      console.log(`Password reset token for ${email}: ${resetToken}`);
+      console.log(`Reset URL: ${config.clientUrl}/reset-password/${resetToken}`);
+    }
+
+    // In production, integrate with email service (Nodemailer, SendGrid, etc.)
+    // await sendPasswordResetEmail(user.email, resetToken);
+  }
+
+  // Always return same response to prevent account enumeration
+  res.status(200).json(
+    new ApiResponse(200, null, 'If an account with that email exists, a password reset link has been sent')
+  );
+});
+
+export const resetPassword = asyncHandler(async (req, res, next) => {
+  const { token, password } = req.body;
+
+  // Hash the token to compare with stored hash
+  const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+  const user = await User.findOne({
+    resetPasswordToken: hashedToken,
+    resetPasswordExpire: { $gt: Date.now() },
+  }).select('+password');
+
+  if (!user) {
+    throw new ApiError(400, 'Invalid or expired reset token');
+  }
+
+  // Set new password
+  user.password = password;
+  user.resetPasswordToken = undefined;
+  user.resetPasswordExpire = undefined;
+  await user.save();
+
+  // Generate new tokens and log in the user
+  const newToken = generateToken({ id: user._id, role: user.role });
+  const newRefreshToken = generateRefreshToken({ id: user._id });
+
+  res.cookie('token', newToken, cookieOptions(false));
+  res.cookie('refreshToken', newRefreshToken, cookieOptions(true));
+
+  const userData = user.toObject();
+  delete userData.password;
+
+  res.status(200).json(
+    new ApiResponse(200, { user: userData, token: newToken }, 'Password has been reset successfully')
+  );
 });
 
