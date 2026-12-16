@@ -13,10 +13,10 @@ import { Loader } from '../../components/ui/Loader'
 import { formatTime, getTimeAgo } from '../../utils/helpers'
 
 const sortOptions = [
-  { value: '-submittedAt', label: 'Newest First' },
-  { value: 'submittedAt', label: 'Oldest First' },
-  { value: '-percentage', label: 'Highest Score' },
-  { value: 'percentage', label: 'Lowest Score' },
+  { value: 'submittedAt,desc', label: 'Newest First' },
+  { value: 'submittedAt,asc', label: 'Oldest First' },
+  { value: 'percentage,desc', label: 'Highest Score' },
+  { value: 'percentage,asc', label: 'Lowest Score' },
 ];
 
 export default function QuizPerformance() {
@@ -39,12 +39,13 @@ export default function QuizPerformance() {
         sortBy: filters.sortBy,
         sortOrder: filters.sortOrder,
       })
-      setPerformance(response.data.data)
+      const data = response.data.data
+      setPerformance(data)
       setPagination({
-        page: response.data.data.page,
-        limit: response.data.data.limit,
-        totalPages: response.data.data.totalPages,
-        totalDocs: response.data.data.totalDocs,
+        page: data.pagination?.page || 1,
+        limit: data.pagination?.limit || 20,
+        totalPages: data.pagination?.totalPages || 1,
+        totalDocs: data.pagination?.totalDocs || 0,
       })
     } catch (error) {
       toast.error('Failed to load performance data')
@@ -64,6 +65,33 @@ export default function QuizPerformance() {
     if (percentage >= 60) return 'primary'
     if (percentage >= 40) return 'warning'
     return 'error'
+  }
+
+  const handleExportCsv = () => {
+    if (!performance?.attempts?.length) {
+      toast.error('No attempts to export')
+      return
+    }
+    const headers = ['Student Name', 'Student Email', 'Marks Obtained', 'Total Marks', 'Percentage', 'Correct', 'Total Questions', 'Time Taken (s)', 'Submitted At']
+    const rows = performance.attempts.map(a => [
+      `"${(a.studentId?.name || 'Unknown').replace(/"/g, '""')}"`,
+      `"${(a.studentId?.email || '').replace(/"/g, '""')}"`,
+      a.marksObtained,
+      a.totalMarks,
+      `${a.percentage}%`,
+      a.correctAnswers,
+      a.totalQuestions,
+      a.timeTaken || 0,
+      new Date(a.submittedAt).toISOString(),
+    ].join(','))
+    const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `quiz-performance-${id}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+    toast.success('Performance CSV exported!')
   }
 
   if (loading) {
@@ -97,10 +125,10 @@ export default function QuizPerformance() {
         </Link>
         <div className="flex-1">
           <h1 className="text-2xl font-display font-bold text-gray-900">Quiz Performance</h1>
-          <p className="text-gray-600 mt-1">{quiz.title}</p>
+          <p className="text-gray-600 mt-1">{quiz?.title || 'Quiz'}</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="outline" leftIcon={<Download className="w-4 h-4" />}>
+          <Button variant="outline" onClick={handleExportCsv} leftIcon={<Download className="w-4 h-4" />}>
             Export CSV
           </Button>
         </div>
@@ -146,7 +174,7 @@ export default function QuizPerformance() {
             <div>
               <p className="text-sm font-medium text-gray-500">Unique Students</p>
               <p className="text-3xl font-bold text-gray-900 mt-1">
-                {new Set(attempts.map(a => a.studentId._id)).size}
+                {new Set(attempts.filter(a => a.studentId?._id).map(a => a.studentId._id)).size}
               </p>
             </div>
             <div className="w-12 h-12 rounded-xl bg-secondary-100 text-secondary-600 flex items-center justify-center">
@@ -183,8 +211,8 @@ export default function QuizPerformance() {
             <Chart
               type="pie"
               data={[
-                { label: 'Passed (≥50%)', value: attempts.filter(a => a.percentage >= 50).length },
-                { label: 'Failed (<50%)', value: attempts.filter(a => a.percentage < 50).length },
+                { label: `Passed (≥${quiz?.passingScore ?? 50}%)`, value: attempts.filter(a => a.percentage >= (quiz?.passingScore ?? 50)).length },
+                { label: `Failed (<${quiz?.passingScore ?? 50}%)`, value: attempts.filter(a => a.percentage < (quiz?.passingScore ?? 50)).length },
               ]}
               xKey="label"
               yKeys={['value']}
@@ -202,14 +230,14 @@ export default function QuizPerformance() {
         <div className="flex items-center justify-between mb-4">
           <h2 className="section-title">Student Attempts ({totalAttempts})</h2>
           <div className="relative">
-            <Filter className="absolute left-3 top-[38px] text-gray-400 w-4 h-4" />
+            <Filter className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
             <select
               value={`${filters.sortBy},${filters.sortOrder}`}
               onChange={(e) => handleSortChange(e.target.value)}
-              className="input pl-10 pr-8 w-56"
+              className="input pl-9 pr-8 py-2.5 w-52"
             >
               {sortOptions.map(opt => (
-                <option key={opt.value} value={`${opt.value},${opt.value.startsWith('-') ? 'desc' : 'asc'}`}>
+                <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
               ))}

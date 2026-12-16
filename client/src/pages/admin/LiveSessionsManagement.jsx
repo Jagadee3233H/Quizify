@@ -32,10 +32,10 @@ const statusOptions = [
 ];
 
 const sortOptions = [
-  { value: '-createdAt', label: 'Newest First' },
-  { value: 'createdAt', label: 'Oldest First' },
-  { value: 'gamePin', label: 'Game PIN' },
-  { value: 'startedAt', label: 'Started At' },
+  { value: 'createdAt,desc', label: 'Newest First' },
+  { value: 'createdAt,asc', label: 'Oldest First' },
+  { value: 'gamePin,asc', label: 'Join Code' },
+  { value: 'startedAt,desc', label: 'Started At' },
 ];
 
 export default function LiveSessionsManagement() {
@@ -118,12 +118,11 @@ export default function LiveSessionsManagement() {
     }
     setActionLoading(prev => ({ ...prev, [sessionId]: true }));
     try {
-      // Use the admin delete endpoint or we need to add one
-      // For now, we'll use a workaround - the backend doesn't have a direct delete for live sessions
-      // We'll need to implement this in the backend
-      toast.error('Delete functionality requires backend endpoint');
+      await adminApi.deleteLiveSession(sessionId);
+      toast.success('Live session deleted successfully');
+      fetchSessions();
     } catch (error) {
-      toast.error('Failed to delete session');
+      toast.error(error.response?.data?.message || 'Failed to delete session');
     } finally {
       setActionLoading(prev => ({ ...prev, [sessionId]: false }));
     }
@@ -156,9 +155,9 @@ export default function LiveSessionsManagement() {
 
       {/* Filters */}
       <Card className="p-4">
-        <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
+        <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center">
           <div className="relative flex-1 max-w-xs">
-            <Search className="absolute left-3 top-[38px] text-gray-400 w-5 h-5" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
             <Input
               placeholder="Search by PIN or quiz title..."
               value={filters.search}
@@ -172,13 +171,13 @@ export default function LiveSessionsManagement() {
               options={statusOptions}
               value={filters.status}
               onChange={(e) => handleFilterChange('status', e.target.value)}
-              className="w-full sm:w-40"
+              wrapperClassName="w-full sm:w-40"
             />
             <Select
-              options={sortOptions.map(o => ({ value: o.value, label: o.label }))}
+              options={sortOptions}
               value={`${filters.sortBy},${filters.sortOrder}`}
               onChange={(e) => handleSortChange(e.target.value)}
-              className="w-full sm:w-48"
+              wrapperClassName="w-full sm:w-48"
             />
           </div>
         </div>
@@ -197,7 +196,7 @@ export default function LiveSessionsManagement() {
             <Table>
               <Table.Header>
                 <Table.Row>
-                  <Table.HeaderCell>Game PIN</Table.HeaderCell>
+                  <Table.HeaderCell>Join Code</Table.HeaderCell>
                   <Table.HeaderCell>Quiz</Table.HeaderCell>
                   <Table.HeaderCell>Host</Table.HeaderCell>
                   <Table.HeaderCell align="center">Participants</Table.HeaderCell>
@@ -277,7 +276,7 @@ export default function LiveSessionsManagement() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleHostAction(session._id, 'pauseLiveSession')}
+                              onClick={() => handleHostAction(session._id, 'pauseSession')}
                               leftIcon={<Pause className="w-4 h-4" />}
                               loading={isLoading}
                               className="text-warning-600 hover:text-warning-700"
@@ -291,7 +290,7 @@ export default function LiveSessionsManagement() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleHostAction(session._id, 'resumeLiveSession')}
+                              onClick={() => handleHostAction(session._id, 'resumeSession')}
                               leftIcon={<Play className="w-4 h-4" />}
                               loading={isLoading}
                               className="text-primary-600 hover:text-primary-700"
@@ -305,7 +304,7 @@ export default function LiveSessionsManagement() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleHostAction(session._id, 'endLiveSession')}
+                              onClick={() => handleHostAction(session._id, 'endSession')}
                               leftIcon={<StopCircle className="w-4 h-4" />}
                               loading={isLoading}
                               className="text-error-600 hover:text-error-700"
@@ -358,7 +357,7 @@ export default function LiveSessionsManagement() {
             <div className="grid sm:grid-cols-4 gap-4">
               <div className="text-center p-4 bg-gray-50 rounded-xl">
                 <p className="text-3xl font-bold text-gray-900 font-mono">{selectedSession.gamePin}</p>
-                <p className="text-sm text-gray-500">Game PIN</p>
+                <p className="text-sm text-gray-500">Join Code</p>
               </div>
               <div className="text-center p-4 bg-gray-50 rounded-xl">
                 <p className="text-3xl font-bold text-gray-900">{selectedSession.participantCount || 0}</p>

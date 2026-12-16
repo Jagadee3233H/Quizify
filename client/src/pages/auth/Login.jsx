@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../../context/AuthContext';
+import { getRedirectAfterLogin } from '../../routes/roleGuards';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import toast from '../../components/ui/Toast';
@@ -15,7 +16,7 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const [localError, setLocalError] = useState(null);
 
-  const from = location.state?.from?.pathname || '/dashboard';
+  const from = location.state?.from?.pathname || null;
 
   const {
     register,
@@ -27,9 +28,10 @@ export default function Login() {
     setIsLoading(true);
     setLocalError(null);
     try {
-      await login(data);
+      const authData = await login(data);
       toast.success('Welcome back!');
-      navigate(from, { replace: true });
+      const targetRoute = getRedirectAfterLogin(authData?.user?.role, from);
+      navigate(targetRoute, { replace: true });
     } catch (error) {
       // Error is set in auth context, also set local error for immediate display
       const errorMessage = error.response?.data?.message || 'Invalid email or password';

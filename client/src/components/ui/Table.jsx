@@ -11,7 +11,7 @@ const Table = forwardRef(({ children, className = '', striped, hover, bordered, 
 Table.displayName = 'Table';
 
 const TableHead = forwardRef(({ children, className = '', ...props }, ref) => (
-  <thead ref={ref} className={`[&_tr]:border-b [&_tr]:border-gray-200 ${className}`} {...props}>
+  <thead ref={ref} className={`[&_tr]:border-b [&_tr]:border-gray-200 dark:[&_tr]:border-gray-800 ${className}`} {...props}>
     {children}
   </thead>
 ));
@@ -36,7 +36,7 @@ TableBody.displayName = 'TableBody';
 const TableRow = forwardRef(({ children, className = '', clickable, selected, ...props }, ref) => (
   <tr
     ref={ref}
-    className={`${clickable ? 'cursor-pointer' : ''} ${selected ? 'bg-primary-50' : ''} ${className}`}
+    className={`${clickable ? 'cursor-pointer' : ''} ${selected ? 'bg-primary-50 dark:bg-primary-900/30' : ''} ${className}`}
     {...props}
   >
     {children}
@@ -49,7 +49,7 @@ const TableHeader = forwardRef(({ children, className = '', width, align = 'left
   <th
     ref={ref}
     style={{ width }}
-    className={`px-4 py-3 font-semibold text-gray-600 bg-gray-50 border-b border-gray-100 uppercase tracking-wider text-xs ${align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : ''} ${sortable ? 'cursor-pointer select-none hover:bg-gray-100' : ''} ${className}`}
+    className={`px-4 py-3 font-semibold text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800/70 border-b border-gray-100 dark:border-gray-800 uppercase tracking-wider text-xs ${align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : ''} ${sortable ? 'cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-gray-800' : ''} ${className}`}
     {...props}
     onClick={sortable ? onSort : undefined}
     aria-sort={sortable ? 'none' : undefined}
@@ -70,7 +70,7 @@ TableHeader.displayName = 'TableHeader';
 const TableCell = forwardRef(({ children, className = '', align = 'left', ...props }, ref) => (
   <td
     ref={ref}
-    className={`px-4 py-3 border-b border-gray-100 text-gray-900 ${align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : ''} ${className}`}
+    className={`px-4 py-3 border-b border-gray-100 dark:border-gray-800 text-gray-900 dark:text-gray-100 ${align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : ''} ${className}`}
     {...props}
   >
     {children}

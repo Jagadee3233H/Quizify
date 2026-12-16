@@ -5,13 +5,120 @@ import { config } from '../config/env.js';
 import LiveSession from '../models/LiveSession.js';
 import LiveParticipant from '../models/LiveParticipant.js';
 import Question from '../models/Question.js';
+import { gradeQuestionAnswer, formatStudentOptions } from '../utils/helpers.js';
 
 let io = null;
+
+export const getOrderedSessionQuestions = async (
+  session,
+  selectFields = 'questionType questionText options marks difficulty order timeLimit correctAnswer correctAnswers acceptedAnswers explanation'
+) => {
+  const rawQuizId = session.quizId?._id || session.quizId;
+  const questions = await Question.find({ quizId: rawQuizId })
+    .select(selectFields)
+    .sort({ order: 1 })
+    .lean();
+
+  if (Array.isArray(session.questionOrder) && session.questionOrder.length > 0) {
+    const byId = new Map(questions.map(q => [q._id.toString(), q]));
+    const ordered = session.questionOrder
+      .map(id => byId.get(id.toString()))
+      .filter(Boolean);
+    if (ordered.length === questions.length) {
+      return ordered;
+    }
+  }
+
+  return questions;
+};
+
+export const formatLiveQuestionPayload = (question, index, totalQuestions, session, remainingTime) => ({
+  index,
+  totalQuestions,
+  questionType: question.questionType || 'multiple_choice',
+  questionText: question.questionText,
+  options: formatStudentOptions(question.options || [], Boolean(session.settings?.shuffleOptions)),
+  marks: question.marks,
+  difficulty: question.difficulty,
+  timeLimit: remainingTime ?? getEffectiveQuestionTimeLimit(session, question),
+  totalTimeLimit: getEffectiveQuestionTimeLimit(session, question),
+  startTime: session.questionStartTime,
+});
+
+export const getEffectiveQuestionTimeLimit = (session, question) => {
+  if (session.settings?.useQuestionTimers && question?.timeLimit) {
+    return question.timeLimit;
+  }
+  return session.questionTimeLimit || 30;
+};
+
+export const getLeaderboardData = async (sessionId) => {
+  const participants = await LiveParticipant.find({ sessionId })
+    .populate('userId', 'name')
+    .sort({ score: -1, correctAnswers: -1, joinedAt: 1 })
+    .lean();
+
+  return participants.map((p, index) => ({
+    rank: index + 1,
+    id: p._id,
+    displayName: p.guestName || p.userId?.name || 'Anonymous',
+    isGuest: !p.userId,
+    score: p.score,
+    correctAnswers: p.correctAnswers,
+    streak: p.streak || 0,
+    maxStreak: p.maxStreak || 0,
+    attempts: p.attempts,
+  }));
+};
+
+export const scoreLiveAnswer = (session, participant, question, answerInput, elapsedSeconds, powerUp = 'none') => {
+  const { isCorrect, marksObtained: baseMarks } = gradeQuestionAnswer(question, answerInput);
+  let marksObtained = baseMarks;
+  let powerUpUsed = 'none';
+
+  const isTestMode = session.mode === 'test';
+  const effectiveLimit = getEffectiveQuestionTimeLimit(session, question);
+
+  if (isCorrect && !isTestMode && session.settings?.speedBonus) {
+    const remainingRatio = Math.max(0, Math.min(1, (effectiveLimit - elapsedSeconds) / Math.max(1, effectiveLimit)));
+    const bonus = Math.round(baseMarks * 0.5 * remainingRatio);
+    marksObtained += bonus;
+  }
+
+  if (isCorrect) {
+    participant.streak = (participant.streak || 0) + 1;
+    participant.maxStreak = Math.max(participant.maxStreak || 0, participant.streak);
+
+    if (
+      powerUp === 'double_points' &&
+      !isTestMode &&
+      session.settings?.enablePowerUps !== false &&
+      (participant.powerUps?.doublePoints || 0) > 0
+    ) {
+      marksObtained *= 2;
+      participant.powerUps.doublePoints -= 1;
+      powerUpUsed = 'double_points';
+    }
+  } else {
+    participant.streak = 0;
+  }
+
+  return { isCorrect, marksObtained, powerUpUsed };
+};
 
 export const initializeSocket = (server) => {
   io = new Server(server, {
     cors: {
-      origin: config.clientUrl,
+      origin: (origin, cb) => {
+        if (!origin) return cb(null, true);
+        if (/^http:\/\/(localhost|127\.0\.0\.1):(517[3-9])$/.test(origin)) {
+          return cb(null, true);
+        }
+        if (origin === config.clientUrl) {
+          return cb(null, true);
+        }
+        cb(new Error('Not allowed by CORS'));
+      },
       methods: ['GET', 'POST'],
       credentials: true,
     },
@@ -22,22 +129,18 @@ export const initializeSocket = (server) => {
   // Authentication middleware for Socket.IO
   io.use(async (socket, next) => {
     try {
-      // Try to get token from auth object (sent by client)
-      let token = socket.handshake.auth.token;
+      let token = socket.handshake.auth?.token;
 
-      // Try to get token from Authorization header
       if (!token) {
         token = socket.handshake.headers.authorization?.split(' ')[1];
       }
 
-      // Try to get token from cookies (sent with withCredentials: true)
       if (!token && socket.handshake.headers.cookie) {
         const cookies = cookie.parse(socket.handshake.headers.cookie);
         token = cookies.token;
       }
 
       if (!token) {
-        // Allow anonymous connections for guests (will be validated on join)
         socket.user = null;
         return next();
       }
@@ -46,7 +149,6 @@ export const initializeSocket = (server) => {
       socket.user = { id: decoded.id, role: decoded.role };
       next();
     } catch (error) {
-      // Allow connection but mark as unauthenticated
       socket.user = null;
       next();
     }
@@ -58,7 +160,8 @@ export const initializeSocket = (server) => {
     // Join session room
     socket.on('join-session', async (data) => {
       try {
-        const { sessionId, participantId } = data;
+        const { sessionId, participantId } = data || {};
+        if (!sessionId) return;
 
         const session = await LiveSession.findById(sessionId);
         if (!session) {
@@ -66,46 +169,53 @@ export const initializeSocket = (server) => {
           return;
         }
 
-        if (session.status === 'ended') {
+        if (session.status === 'ended' || session.status === 'completed') {
           socket.emit('error', { code: 'SESSION_ENDED', message: 'This session has ended' });
           return;
         }
 
-        // Join the session room
         socket.join(`session:${sessionId}`);
 
-        // Update participant socket ID
-        if (participantId) {
-          await LiveParticipant.findByIdAndUpdate(participantId, {
-            socketId: socket.id,
-            isConnected: true,
-          });
+        if (participantId && participantId !== 'null' && participantId !== 'undefined') {
+          try {
+            await LiveParticipant.findByIdAndUpdate(participantId, {
+              socketId: socket.id,
+              isConnected: true,
+            });
+          } catch (err) {
+            if (err.name !== 'CastError') throw err;
+          }
         }
 
-        // Notify others
         socket.to(`session:${sessionId}`).emit('participant-joined', {
           participantId,
           socketId: socket.id,
         });
 
-        // Send current session state to the joining participant
         socket.emit('session-state', {
           status: session.status,
+          mode: session.mode,
           currentQuestionIndex: session.currentQuestionIndex,
           questionTimeLimit: session.questionTimeLimit,
         });
-
-        console.log(`Socket ${socket.id} joined session ${sessionId}`);
       } catch (error) {
         console.error('Join session error:', error);
         socket.emit('error', { code: 'JOIN_FAILED', message: 'Failed to join session' });
       }
     });
 
-    // Submit answer
+    // Submit answer (supports instructor_paced, classic student-paced, and test modes)
     socket.on('submit-answer', async (data) => {
       try {
-        const { sessionId, participantId, questionIndex, optionIndex } = data;
+        const {
+          sessionId,
+          participantId,
+          questionIndex,
+          optionIndex,
+          selectedOptionIndices,
+          textAnswer,
+          powerUp = 'none',
+        } = data || {};
 
         const session = await LiveSession.findById(sessionId);
         if (!session || session.status !== 'active') {
@@ -113,48 +223,73 @@ export const initializeSocket = (server) => {
           return;
         }
 
-        if (questionIndex !== session.currentQuestionIndex) {
+        const isStudentPaced = session.mode === 'classic' || session.mode === 'test';
+        if (!isStudentPaced && questionIndex !== session.currentQuestionIndex) {
           socket.emit('error', { code: 'INVALID_QUESTION', message: 'Invalid question index' });
           return;
         }
 
-        const participant = await LiveParticipant.findById(participantId);
-        if (!participant || participant.sessionId.toString() !== sessionId) {
-          socket.emit('error', { code: 'PARTICIPANT_NOT_FOUND', message: 'Participant not found' });
-          return;
-        }
-
-        // Check if already answered
-        const existingAnswer = participant.answers.find(a => a.questionIndex === questionIndex);
-        if (existingAnswer) {
-          socket.emit('error', { code: 'ALREADY_ANSWERED', message: 'Already answered this question' });
-          return;
-        }
-
-        // Get correct answer
-        const questions = await Question.find({ quizId: session.quizId })
-          .select('correctAnswer marks')
-          .sort({ order: 1 })
-          .lean();
-
+        const questions = await getOrderedSessionQuestions(session);
         const question = questions[questionIndex];
         if (!question) {
           socket.emit('error', { code: 'QUESTION_NOT_FOUND', message: 'Question not found' });
           return;
         }
 
-        const isCorrect = optionIndex === question.correctAnswer;
-        const marksObtained = isCorrect ? question.marks : 0;
-        const timeTaken = Math.floor((Date.now() - session.questionStartTime.getTime()) / 1000);
+        if (!isStudentPaced && session.questionStartTime) {
+          const limitMs = getEffectiveQuestionTimeLimit(session, question) * 1000;
+          const questionDeadline = session.questionStartTime.getTime() + limitMs;
+          if (Date.now() >= questionDeadline) {
+            socket.emit('error', { code: 'QUESTION_EXPIRED', message: 'The time for this question has expired' });
+            return;
+          }
+        }
 
-        // Add answer
+        let participant = null;
+        if (participantId && participantId !== 'null' && participantId !== 'undefined') {
+          try {
+            participant = await LiveParticipant.findById(participantId).populate('userId', 'name');
+          } catch (err) {
+            if (err.name !== 'CastError') throw err;
+          }
+        } else if (socket.user?.id) {
+          participant = await LiveParticipant.findOne({ sessionId, userId: socket.user.id }).populate('userId', 'name');
+        }
+
+        if (!participant || participant.sessionId.toString() !== sessionId) {
+          socket.emit('error', { code: 'PARTICIPANT_NOT_FOUND', message: 'Participant not found' });
+          return;
+        }
+
+        const existingAnswer = participant.answers.find(a => a.questionIndex === questionIndex);
+        if (existingAnswer) {
+          socket.emit('error', { code: 'ALREADY_ANSWERED', message: 'Already answered this question' });
+          return;
+        }
+
+        const elapsedSeconds = session.questionStartTime
+          ? Math.max(0, Math.floor((Date.now() - session.questionStartTime.getTime()) / 1000))
+          : 0;
+
+        const { isCorrect, marksObtained, powerUpUsed } = scoreLiveAnswer(
+          session,
+          participant,
+          question,
+          { optionIndex, selectedOptionIndices, textAnswer },
+          elapsedSeconds,
+          powerUp
+        );
+
         participant.answers.push({
           questionIndex,
           selectedOptionIndex: optionIndex,
+          selectedOptionIndices: selectedOptionIndices || [],
+          textAnswer: textAnswer || '',
+          powerUpUsed,
           isCorrect,
           marksObtained,
           submittedAt: new Date(),
-          timeTaken,
+          timeTaken: elapsedSeconds,
         });
 
         if (isCorrect) {
@@ -165,40 +300,74 @@ export const initializeSocket = (server) => {
 
         await participant.save();
 
-        // Notify host
+        const displayName = participant.guestName || participant.userId?.name || 'Anonymous';
         io.to(`session:${sessionId}`).emit('answer-received', {
-          participantId,
+          participantId: participant._id,
           questionIndex,
           isCorrect,
-          displayName: participant.displayName,
+          displayName,
         });
 
-        // Send confirmation to participant
+        const leaderboard = await getLeaderboardData(sessionId);
+        io.to(`session:${sessionId}`).emit('leaderboard-updated', { leaderboard });
+
+        const revealFeedback = session.mode !== 'test' && session.settings?.showCorrectAnswer !== false;
         socket.emit('answer-confirmed', {
           questionIndex,
-          isCorrect,
-          marksObtained,
+          isCorrect: session.mode === 'test' ? null : isCorrect,
+          marksObtained: session.mode === 'test' ? 0 : marksObtained,
+          streak: participant.streak || 0,
+          powerUps: participant.powerUps,
+          explanation: revealFeedback ? (question.explanation || '') : '',
+          correctAnswer: revealFeedback ? question.correctAnswer : undefined,
+          correctAnswers: revealFeedback ? question.correctAnswers : undefined,
+          acceptedAnswers: revealFeedback ? question.acceptedAnswers : undefined,
         });
 
+        if (!isStudentPaced) {
+          await scheduleAdvanceIfAllAnswered(sessionId, questionIndex);
+        }
       } catch (error) {
         console.error('Submit answer error:', error);
         socket.emit('error', { code: 'ANSWER_FAILED', message: 'Failed to submit answer' });
       }
     });
 
+    // Consume non-scoring power-ups (50-50 or Time Freeze)
+    socket.on('use-powerup', async (data) => {
+      try {
+        const { sessionId, participantId, type } = data || {};
+        const session = await LiveSession.findById(sessionId);
+        if (!session || session.status !== 'active' || session.mode === 'test' || session.settings?.enablePowerUps === false) {
+          return;
+        }
+        const participant = await LiveParticipant.findById(participantId);
+        if (!participant || participant.sessionId.toString() !== sessionId) return;
+
+        if (type === 'fifty_fifty' && (participant.powerUps?.fiftyFifty || 0) > 0) {
+          participant.powerUps.fiftyFifty -= 1;
+          await participant.save();
+          socket.emit('powerup-applied', { type, powerUps: participant.powerUps });
+        } else if (type === 'time_freeze' && (participant.powerUps?.timeFreeze || 0) > 0) {
+          participant.powerUps.timeFreeze -= 1;
+          await participant.save();
+          socket.emit('powerup-applied', { type, bonusSeconds: 10, powerUps: participant.powerUps });
+        }
+      } catch (error) {
+        console.error('Powerup error:', error);
+      }
+    });
+
     // Host controls
     socket.on('start-session', async (data) => {
       try {
-        const { sessionId } = data;
-
-        // Verify host
+        const { sessionId } = data || {};
         const session = await LiveSession.findById(sessionId);
         if (!session) {
           socket.emit('error', { code: 'SESSION_NOT_FOUND', message: 'Session not found' });
           return;
         }
 
-        // Check if user is host (via socket auth)
         if (socket.user?.id !== session.hostId.toString() && socket.user?.role !== 'admin') {
           socket.emit('error', { code: 'UNAUTHORIZED', message: 'Not authorized' });
           return;
@@ -215,7 +384,7 @@ export const initializeSocket = (server) => {
           return;
         }
 
-        const questionCount = await Question.countDocuments({ quizId: session.quizId });
+        const questions = await getOrderedSessionQuestions(session);
 
         session.status = 'active';
         session.currentQuestionIndex = 0;
@@ -223,14 +392,21 @@ export const initializeSocket = (server) => {
         session.startedAt = new Date();
         await session.save();
 
+        const isStudentPaced = session.mode === 'classic' || session.mode === 'test';
+        const formattedQuestions = isStudentPaced
+          ? questions.map((q, idx) => formatLiveQuestionPayload(q, idx, questions.length, session))
+          : [];
+
         io.to(`session:${sessionId}`).emit('session-started', {
-          totalQuestions: questionCount,
+          mode: session.mode,
+          totalQuestions: questions.length,
           duration: session.questionTimeLimit,
+          questions: formattedQuestions,
         });
 
-        // Emit first question
-        await emitQuestion(sessionId, 0);
-
+        if (!isStudentPaced) {
+          await emitQuestion(sessionId, 0);
+        }
       } catch (error) {
         console.error('Start session error:', error);
         socket.emit('error', { code: 'START_FAILED', message: 'Failed to start session' });
@@ -239,8 +415,7 @@ export const initializeSocket = (server) => {
 
     socket.on('next-question', async (data) => {
       try {
-        const { sessionId } = data;
-
+        const { sessionId } = data || {};
         const session = await LiveSession.findById(sessionId);
         if (!session || (session.hostId.toString() !== socket.user?.id && socket.user?.role !== 'admin')) {
           socket.emit('error', { code: 'UNAUTHORIZED', message: 'Not authorized' });
@@ -256,7 +431,6 @@ export const initializeSocket = (server) => {
         const questionCount = await Question.countDocuments({ quizId: session.quizId });
 
         if (session.currentQuestionIndex >= questionCount) {
-          // End session
           await endSession(sessionId);
           return;
         }
@@ -265,7 +439,6 @@ export const initializeSocket = (server) => {
         await session.save();
 
         await emitQuestion(sessionId, session.currentQuestionIndex);
-
       } catch (error) {
         console.error('Next question error:', error);
         socket.emit('error', { code: 'NEXT_FAILED', message: 'Failed to advance question' });
@@ -274,8 +447,7 @@ export const initializeSocket = (server) => {
 
     socket.on('pause-session', async (data) => {
       try {
-        const { sessionId } = data;
-
+        const { sessionId } = data || {};
         const session = await LiveSession.findById(sessionId);
         if (!session || (session.hostId.toString() !== socket.user?.id && socket.user?.role !== 'admin')) {
           socket.emit('error', { code: 'UNAUTHORIZED', message: 'Not authorized' });
@@ -289,14 +461,11 @@ export const initializeSocket = (server) => {
 
         session.status = 'paused';
         await session.save();
-
-        // Clear timer
         clearQuestionTimer(sessionId);
 
         io.to(`session:${sessionId}`).emit('session-paused', {
           questionIndex: session.currentQuestionIndex,
         });
-
       } catch (error) {
         console.error('Pause session error:', error);
         socket.emit('error', { code: 'PAUSE_FAILED', message: 'Failed to pause session' });
@@ -305,8 +474,7 @@ export const initializeSocket = (server) => {
 
     socket.on('resume-session', async (data) => {
       try {
-        const { sessionId } = data;
-
+        const { sessionId } = data || {};
         const session = await LiveSession.findById(sessionId);
         if (!session || (session.hostId.toString() !== socket.user?.id && socket.user?.role !== 'admin')) {
           socket.emit('error', { code: 'UNAUTHORIZED', message: 'Not authorized' });
@@ -327,9 +495,9 @@ export const initializeSocket = (server) => {
           remainingTime: session.questionTimeLimit,
         });
 
-        // Restart timer
-        startQuestionTimer(sessionId);
-
+        if (session.mode === 'instructor_paced') {
+          startQuestionTimer(sessionId);
+        }
       } catch (error) {
         console.error('Resume session error:', error);
         socket.emit('error', { code: 'RESUME_FAILED', message: 'Failed to resume session' });
@@ -338,7 +506,12 @@ export const initializeSocket = (server) => {
 
     socket.on('end-session', async (data) => {
       try {
-        const { sessionId } = data;
+        const { sessionId } = data || {};
+        const session = await LiveSession.findById(sessionId);
+        if (!session || (session.hostId.toString() !== socket.user?.id && socket.user?.role !== 'admin')) {
+          socket.emit('error', { code: 'UNAUTHORIZED', message: 'Not authorized' });
+          return;
+        }
         await endSession(sessionId);
       } catch (error) {
         console.error('End session error:', error);
@@ -350,18 +523,16 @@ export const initializeSocket = (server) => {
     socket.on('disconnect', async () => {
       console.log(`Socket disconnected: ${socket.id}`);
 
-      // Find participant by socket ID and mark as disconnected
       try {
-        const participant = await LiveParticipant.findOne({ socketId: socket.id });
+        const participant = await LiveParticipant.findOne({ socketId: socket.id }).populate('userId', 'name');
         if (participant) {
           participant.isConnected = false;
           participant.socketId = null;
           await participant.save();
 
-          // Notify others
           io.to(`session:${participant.sessionId}`).emit('participant-left', {
             participantId: participant._id,
-            displayName: participant.displayName,
+            displayName: participant.guestName || participant.userId?.name || 'Anonymous',
           });
         }
       } catch (error) {
@@ -369,36 +540,55 @@ export const initializeSocket = (server) => {
       }
     });
 
-    // Handle reconnection
+    // Handle reconnection / state sync
     socket.on('reconnect-session', async (data) => {
       try {
-        const { sessionId, participantId } = data;
+        const { sessionId, participantId } = data || {};
+        if (!sessionId) return;
 
-        const participant = await LiveParticipant.findById(participantId);
-        if (!participant || participant.sessionId.toString() !== sessionId) {
-          socket.emit('error', { code: 'INVALID_PARTICIPANT', message: 'Invalid participant' });
+        const session = await LiveSession.findById(sessionId);
+        if (!session) {
+          socket.emit('error', { code: 'SESSION_NOT_FOUND', message: 'Session not found' });
           return;
         }
 
-        participant.socketId = socket.id;
-        participant.isConnected = true;
-        await participant.save();
+        if (participantId && participantId !== 'null' && participantId !== 'undefined') {
+          try {
+            const participant = await LiveParticipant.findById(participantId);
+            if (participant && participant.sessionId.toString() === sessionId) {
+              participant.socketId = socket.id;
+              participant.isConnected = true;
+              await participant.save();
+            }
+          } catch (err) {
+            if (err.name !== 'CastError') throw err;
+          }
+        }
 
         socket.join(`session:${sessionId}`);
 
-        // Send current state
-        const session = await LiveSession.findById(sessionId);
-        socket.emit('session-state', {
-          status: session.status,
-          currentQuestionIndex: session.currentQuestionIndex,
-          questionTimeLimit: session.questionTimeLimit,
-        });
-
-        // If question is active, send current question
-        if (session.status === 'active' && session.currentQuestionIndex >= 0) {
-          await emitQuestion(sessionId, session.currentQuestionIndex, socket.id);
+        const isStudentPaced = session.mode === 'classic' || session.mode === 'test';
+        const isLivePlayable = session.status === 'active' || session.status === 'paused';
+        let questionsPayload = [];
+        if (isStudentPaced && isLivePlayable) {
+          const questions = await getOrderedSessionQuestions(session);
+          questionsPayload = questions.map((q, idx) => formatLiveQuestionPayload(q, idx, questions.length, session));
         }
 
+        socket.emit('session-state', {
+          status: session.status,
+          mode: session.mode,
+          currentQuestionIndex: session.currentQuestionIndex,
+          questionTimeLimit: session.questionTimeLimit,
+          questions: questionsPayload,
+        });
+
+        const leaderboard = await getLeaderboardData(sessionId);
+        socket.emit('leaderboard-updated', { leaderboard });
+
+        if (!isStudentPaced && isLivePlayable && session.currentQuestionIndex >= 0) {
+          await emitQuestion(sessionId, session.currentQuestionIndex, socket.id);
+        }
       } catch (error) {
         console.error('Reconnect error:', error);
         socket.emit('error', { code: 'RECONNECT_FAILED', message: 'Failed to reconnect' });
@@ -416,43 +606,32 @@ export const getIO = () => {
   return io;
 };
 
-// Helper functions
-async function emitQuestion(sessionId, questionIndex, targetSocketId = null) {
-  const session = await LiveSession.findById(sessionId).populate('quizId');
-  if (!session || session.status !== 'active') return;
+export async function emitQuestion(sessionId, questionIndex, targetSocketId = null) {
+  const session = await LiveSession.findById(sessionId);
+  if (!session || (session.status !== 'active' && session.status !== 'paused')) return;
 
-  const questions = await Question.find({ quizId: session.quizId })
-    .select('questionText options marks difficulty order')
-    .sort({ order: 1 })
-    .lean();
-
+  const questions = await getOrderedSessionQuestions(session);
   if (questionIndex >= questions.length) return;
 
   const question = questions[questionIndex];
+  const effectiveLimit = getEffectiveQuestionTimeLimit(session, question);
+  const elapsedSeconds = session.questionStartTime
+    ? Math.floor((Date.now() - session.questionStartTime.getTime()) / 1000)
+    : 0;
+  const remainingTime = Math.max(1, effectiveLimit - elapsedSeconds);
 
-  const questionData = {
-    index: questionIndex,
-    questionText: question.questionText,
-    options: question.options.map(opt => ({ text: opt.text })),
-    marks: question.marks,
-    difficulty: question.difficulty,
-    timeLimit: session.questionTimeLimit,
-    startTime: session.questionStartTime,
-  };
+  const questionData = formatLiveQuestionPayload(question, questionIndex, questions.length, session, remainingTime);
 
-  const io = getIO();
+  const currentIO = getIO();
   if (targetSocketId) {
-    io.to(targetSocketId).emit('question-started', questionData);
+    currentIO.to(targetSocketId).emit('question-started', questionData);
   } else {
-    io.to(`session:${sessionId}`).emit('question-started', questionData);
+    currentIO.to(`session:${sessionId}`).emit('question-started', questionData);
+    startQuestionTimer(sessionId, effectiveLimit);
   }
-
-  // Start server-side timer
-  startQuestionTimer(sessionId);
 }
 
-function startQuestionTimer(sessionId) {
-  // Clear existing timer
+export function startQuestionTimer(sessionId, customLimitSeconds = null) {
   clearQuestionTimer(sessionId);
 
   const timerInterval = setInterval(async () => {
@@ -463,12 +642,18 @@ function startQuestionTimer(sessionId) {
         return;
       }
 
-      const elapsed = Date.now() - session.questionStartTime.getTime();
-      const timeLimit = session.questionTimeLimit * 1000;
+      const startMs = session.questionStartTime ? session.questionStartTime.getTime() : Date.now();
+      const elapsed = Date.now() - startMs;
+      let limitSeconds = customLimitSeconds;
+      if (!limitSeconds && session.settings?.useQuestionTimers) {
+        const questions = await getOrderedSessionQuestions(session);
+        limitSeconds = getEffectiveQuestionTimeLimit(session, questions[session.currentQuestionIndex]);
+      }
+      const timeLimit = (limitSeconds || session.questionTimeLimit || 30) * 1000;
       const remainingTime = Math.max(0, timeLimit - elapsed);
 
-      const io = getIO();
-      io.to(`session:${sessionId}`).emit('timer-update', {
+      const currentIO = getIO();
+      currentIO.to(`session:${sessionId}`).emit('timer-update', {
         remainingTime: Math.ceil(remainingTime / 1000),
         serverTime: Date.now(),
       });
@@ -483,15 +668,45 @@ function startQuestionTimer(sessionId) {
     }
   }, 1000);
 
-  // Store timer reference
   if (!global.questionTimers) global.questionTimers = {};
   global.questionTimers[sessionId] = timerInterval;
 }
 
-function clearQuestionTimer(sessionId) {
+export function clearQuestionTimer(sessionId) {
   if (global.questionTimers && global.questionTimers[sessionId]) {
     clearInterval(global.questionTimers[sessionId]);
     delete global.questionTimers[sessionId];
+  }
+  if (global.advanceTimers && global.advanceTimers[sessionId]) {
+    clearTimeout(global.advanceTimers[sessionId]);
+    delete global.advanceTimers[sessionId];
+  }
+}
+
+export async function scheduleAdvanceIfAllAnswered(sessionId, questionIndex) {
+  const session = await LiveSession.findById(sessionId);
+  if (!session || session.status !== 'active' || session.mode !== 'instructor_paced') return;
+  if (session.currentQuestionIndex !== questionIndex) return;
+
+  const [totalParticipants, answeredCount] = await Promise.all([
+    LiveParticipant.countDocuments({ sessionId }),
+    LiveParticipant.countDocuments({ sessionId, 'answers.questionIndex': questionIndex }),
+  ]);
+
+  if (totalParticipants > 0 && answeredCount >= totalParticipants) {
+    clearQuestionTimer(sessionId);
+    if (!global.advanceTimers) global.advanceTimers = {};
+    global.advanceTimers[sessionId] = setTimeout(async () => {
+      try {
+        delete global.advanceTimers[sessionId];
+        const latest = await LiveSession.findById(sessionId);
+        if (latest && latest.status === 'active' && latest.currentQuestionIndex === questionIndex) {
+          await handleQuestionTimeout(sessionId);
+        }
+      } catch (err) {
+        console.error('Auto-advance error:', err);
+      }
+    }, 1600);
   }
 }
 
@@ -499,16 +714,20 @@ async function handleQuestionTimeout(sessionId) {
   const session = await LiveSession.findById(sessionId);
   if (!session || session.status !== 'active') return;
 
-  // Notify that question ended (time's up)
-  const io = getIO();
-  io.to(`session:${sessionId}`).emit('question-ended', {
+  const questions = await getOrderedSessionQuestions(session);
+  const currentQuestion = questions[session.currentQuestionIndex];
+  const currentIO = getIO();
+
+  const reveal = session.mode !== 'test' && session.settings?.showCorrectAnswer !== false;
+  currentIO.to(`session:${sessionId}`).emit('question-ended', {
     questionIndex: session.currentQuestionIndex,
-    correctAnswer: null, // Don't reveal correct answer yet
+    correctAnswer: reveal ? currentQuestion?.correctAnswer ?? null : null,
+    correctAnswers: reveal ? currentQuestion?.correctAnswers ?? [] : [],
+    acceptedAnswers: reveal ? currentQuestion?.acceptedAnswers ?? [] : [],
+    explanation: reveal ? currentQuestion?.explanation || '' : '',
   });
 
-  const questionCount = await Question.countDocuments({ quizId: session.quizId });
-
-  if (session.currentQuestionIndex + 1 >= questionCount) {
+  if (session.currentQuestionIndex + 1 >= questions.length) {
     await endSession(sessionId);
   } else {
     session.currentQuestionIndex += 1;
@@ -518,35 +737,21 @@ async function handleQuestionTimeout(sessionId) {
   }
 }
 
-async function endSession(sessionId) {
+export async function endSession(sessionId) {
   const session = await LiveSession.findById(sessionId);
-  if (!session) return;
+  if (!session) return [];
 
   session.status = 'ended';
   session.endedAt = new Date();
   await session.save();
 
-  // Clear timer
   clearQuestionTimer(sessionId);
 
-  // Calculate final leaderboard
-  const participants = await LiveParticipant.find({ sessionId })
-    .populate('userId', 'name')
-    .sort({ score: -1, correctAnswers: -1, joinedAt: 1 })
-    .lean();
-
-  const leaderboard = participants.map((p, index) => ({
-    rank: index + 1,
-    id: p._id,
-    displayName: p.displayName,
-    isGuest: p.isGuest,
-    score: p.score,
-    correctAnswers: p.correctAnswers,
-    attempts: p.attempts,
-  }));
-
-  const io = getIO();
-  io.to(`session:${sessionId}`).emit('session-ended', {
+  const leaderboard = await getLeaderboardData(sessionId);
+  const currentIO = getIO();
+  currentIO.to(`session:${sessionId}`).emit('session-ended', {
     finalLeaderboard: leaderboard,
   });
+
+  return leaderboard;
 }

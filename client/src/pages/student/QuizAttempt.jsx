@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Flag, Timer, Save, Send } from 'lucide-react';
 import { studentApi } from '../../services/studentApi';
 import toast from '../../components/ui/Toast';
@@ -12,48 +12,94 @@ import { formatTime } from '../../utils/helpers';
 export default function QuizAttempt() {
   const { quizId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [attempt, setAttempt] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState({});
+  const [quizInfo, setQuizInfo] = useState(null);
   const [timeRemaining, setTimeRemaining] = useState(0);
+  const [timerReady, setTimerReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const timerRef = useRef(null);
   const startTimeRef = useRef(Date.now());
 
-  useEffect(() => {
-    fetchQuizAttempt();
-  }, [quizId]);
+  const applyAttemptData = useCallback((data) => {
+    setAttempt(data.attempt);
+    setQuizInfo(data.quiz || data.attempt?.quiz || data.attempt?.quizId || null);
+    setQuestions(data.questions || []);
+    const durationSec = data.remainingSeconds || ((data.quiz?.duration || data.attempt?.quiz?.duration || 30) * 60);
+    setTimeRemaining(durationSec);
+    setTimerReady(true);
+    startTimeRef.current = Date.now();
+  }, []);
 
   const fetchQuizAttempt = async () => {
     setLoading(true);
+    setTimerReady(false);
     try {
       const response = await studentApi.startQuizAttempt(quizId);
-      setAttempt(response.data.data.attempt);
-      setQuestions(response.data.data.questions);
-      setTimeRemaining(response.data.data.attempt.quizId?.duration * 60 || 0);
-      startTimeRef.current = Date.now();
+      applyAttemptData(response.data.data);
     } catch (error) {
-      toast.error('Failed to load quiz');
+      toast.error(error.response?.data?.message || 'Failed to load quiz');
       navigate('/explore');
     } finally {
       setLoading(false);
     }
   };
 
-  // Timer effect
   useEffect(() => {
-    if (timeRemaining <= 0) {
-      handleAutoSubmit();
+    const preloaded = location.state?.attemptData;
+    if (preloaded?.attempt && Array.isArray(preloaded?.questions)) {
+      applyAttemptData(preloaded);
+      setLoading(false);
       return;
     }
+    fetchQuizAttempt();
+  }, [quizId]);
+
+  const handleSubmit = useCallback(async (autoSubmit = false) => {
+    if (submitting || !attempt?._id) return;
+    setSubmitting(true);
+    setShowSubmitModal(false);
+
+    try {
+      const answers = questions.map(q => {
+        const entry = selectedAnswers[q._id] || {};
+        return {
+          questionId: q._id,
+          selectedOptionIndex: entry.selectedOptionIndex,
+          selectedOptionIndices: entry.selectedOptionIndices || [],
+          textAnswer: entry.textAnswer || '',
+        };
+      });
+      const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startTimeRef.current) / 1000));
+
+      await studentApi.submitQuizAttempt(attempt._id, answers, elapsedSeconds);
+      toast.success(autoSubmit ? "Time's up! Quiz submitted automatically." : 'Quiz submitted successfully!');
+      navigate(`/result/${attempt._id}`);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to submit quiz');
+      setSubmitting(false);
+    }
+  }, [submitting, attempt, questions, selectedAnswers, navigate]);
+
+  const handleSubmitRef = useRef(handleSubmit);
+  useEffect(() => {
+    handleSubmitRef.current = handleSubmit;
+  }, [handleSubmit]);
+
+  // Timer effect - runs once timer is initialized without tearing down every second
+  useEffect(() => {
+    if (!timerReady || submitting) return;
 
     timerRef.current = setInterval(() => {
       setTimeRemaining(prev => {
         if (prev <= 1) {
-          handleAutoSubmit();
+          clearInterval(timerRef.current);
+          handleSubmitRef.current(true);
           return 0;
         }
         return prev - 1;
@@ -63,18 +109,42 @@ export default function QuizAttempt() {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [timeRemaining]);
-
-  const handleAutoSubmit = useCallback(async () => {
-    if (submitting) return;
-    await handleSubmit(true);
-  }, [submitting]);
+  }, [timerReady, submitting]);
 
   const handleAnswerSelect = (questionId, optionIndex) => {
     setSelectedAnswers(prev => ({
       ...prev,
-      [questionId]: optionIndex,
+      [questionId]: { selectedOptionIndex: optionIndex },
     }));
+  };
+
+  const handleMultiSelectToggle = (questionId, optionIndex) => {
+    setSelectedAnswers(prev => {
+      const current = prev[questionId]?.selectedOptionIndices || [];
+      const exists = current.includes(optionIndex);
+      const next = exists
+        ? current.filter(i => i !== optionIndex)
+        : [...current, optionIndex].sort((a, b) => a - b);
+      return {
+        ...prev,
+        [questionId]: { selectedOptionIndices: next },
+      };
+    });
+  };
+
+  const handleTextAnswerChange = (questionId, textAnswer) => {
+    setSelectedAnswers(prev => ({
+      ...prev,
+      [questionId]: { textAnswer },
+    }));
+  };
+
+  const isQuestionAnswered = (q) => {
+    const entry = selectedAnswers[q._id];
+    if (!entry) return false;
+    if (q.questionType === 'fill_blank') return Boolean(entry.textAnswer?.trim());
+    if (q.questionType === 'multi_select') return (entry.selectedOptionIndices?.length || 0) > 0;
+    return entry.selectedOptionIndex !== undefined && entry.selectedOptionIndex !== null;
   };
 
   const handleNextQuestion = () => {
@@ -86,27 +156,6 @@ export default function QuizAttempt() {
   const handlePrevQuestion = () => {
     if (currentQuestionIndex > 0) {
       setCurrentQuestionIndex(prev => prev - 1);
-    }
-  };
-
-  const handleSubmit = async (autoSubmit = false) => {
-    if (submitting) return;
-    setSubmitting(true);
-    setShowSubmitModal(false);
-
-    try {
-      // Prepare answers array in order
-      const answers = questions.map(q => ({
-        questionId: q._id,
-        selectedOptionIndex: selectedAnswers[q._id] ?? null,
-      }));
-
-      await studentApi.submitQuizAttempt(attempt._id, answers);
-      toast.success(autoSubmit ? 'Time\'s up! Quiz submitted automatically.' : 'Quiz submitted successfully!');
-      navigate(`/result/${attempt._id}`);
-    } catch (error) {
-      toast.error('Failed to submit quiz');
-      setSubmitting(false);
     }
   };
 
@@ -135,20 +184,22 @@ export default function QuizAttempt() {
   }
 
   const currentQuestion = questions[currentQuestionIndex];
-  const answeredCount = Object.keys(selectedAnswers).length;
+  const answeredCount = questions.filter(isQuestionAnswered).length;
   const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
 
-  const isAnswered = selectedAnswers[currentQuestion._id] !== undefined;
-  const selectedOptionIndex = selectedAnswers[currentQuestion._id];
+  const currentEntry = selectedAnswers[currentQuestion._id] || {};
+  const selectedOptionIndex = currentEntry.selectedOptionIndex;
+  const selectedOptionIndices = currentEntry.selectedOptionIndices || [];
+  const textAnswer = currentEntry.textAnswer || '';
 
   return (
-    <div className="h-screen flex flex-col">
+    <div className="min-h-[calc(100vh-8rem)] flex flex-col">
       {/* Top Bar */}
       <div className="bg-white border-b border-gray-100 sticky top-0 z-10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-4">
-              <h1 className="text-lg font-semibold text-gray-900 truncate max-w-md">{attempt.quizId?.title || 'Quiz'}</h1>
+              <h1 className="text-lg font-semibold text-gray-900 truncate max-w-md">{quizInfo?.title || 'Quiz'}</h1>
               <Badge variant="primary">{currentQuestionIndex + 1} / {questions.length}</Badge>
             </div>
 
@@ -185,12 +236,12 @@ export default function QuizAttempt() {
                 className={`aspect-square rounded-xl text-sm font-medium transition-all ${
                   index === currentQuestionIndex
                     ? 'bg-primary-600 text-white ring-2 ring-primary-500 ring-offset-2'
-                    : selectedAnswers[q._id] !== undefined
+                    : isQuestionAnswered(q)
                     ? 'bg-success-100 text-success-700 hover:bg-success-200'
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
                 aria-current={index === currentQuestionIndex ? 'true' : 'false'}
-                aria-label={`Question ${index + 1}${selectedAnswers[q._id] !== undefined ? ' (answered)' : ''}`}
+                aria-label={`Question ${index + 1}${isQuestionAnswered(q) ? ' (answered)' : ''}`}
               >
                 {index + 1}
               </button>
@@ -234,36 +285,63 @@ export default function QuizAttempt() {
 
                 <h2 className="text-xl font-semibold text-gray-900 mb-6">{currentQuestion.questionText}</h2>
 
-                {/* Options */}
-                <div className="space-y-3" role="radiogroup" aria-label="Answer options">
-                  {currentQuestion.options?.map((option, index) => (
-                    <button
-                      key={index}
-                      onClick={() => handleAnswerSelect(currentQuestion._id, index)}
-                      className={`w-full p-4 rounded-xl border-2 text-left transition-all ${
-                        index === selectedOptionIndex
-                          ? 'border-primary-500 bg-primary-50'
-                          : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-                      }`}
-                      role="radio"
-                      aria-checked={index === selectedOptionIndex}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                          index === selectedOptionIndex
-                            ? 'border-primary-500 bg-primary-500 text-white'
-                            : 'border-gray-300'
-                        }`}>
-                          {index === selectedOptionIndex && (
-                            <CheckCircle className="w-4 h-4" />
-                          )}
-                        </div>
-                        <span className="font-medium text-gray-900">{String.fromCharCode(65 + index)}</span>
-                        <span className="flex-1 text-gray-700">{option.text}</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
+                {currentQuestion.questionType === 'fill_blank' ? (
+                  <div>
+                    <label className="label">Your Answer</label>
+                    <input
+                      type="text"
+                      value={textAnswer}
+                      onChange={(e) => handleTextAnswerChange(currentQuestion._id, e.target.value)}
+                      placeholder="Type your answer here..."
+                      className="input"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-3" role={currentQuestion.questionType === 'multi_select' ? 'group' : 'radiogroup'} aria-label="Answer options">
+                    {currentQuestion.questionType === 'multi_select' && (
+                      <p className="text-xs font-medium text-primary-600">Select all matching options</p>
+                    )}
+                    {currentQuestion.options?.map((option, index) => {
+                      const optVal = option?.optionIndex ?? index;
+                      const optionText = typeof option === 'string' ? option : (option?.text ?? option?.label ?? `Option ${String.fromCharCode(65 + index)}`);
+                      const isSelected = currentQuestion.questionType === 'multi_select'
+                        ? selectedOptionIndices.includes(optVal)
+                        : optVal === selectedOptionIndex;
+                      return (
+                        <button
+                          type="button"
+                          key={optVal}
+                          onClick={() =>
+                            currentQuestion.questionType === 'multi_select'
+                              ? handleMultiSelectToggle(currentQuestion._id, optVal)
+                              : handleAnswerSelect(currentQuestion._id, optVal)
+                          }
+                          className={`w-full p-4 rounded-xl border-2 text-left transition-all ${
+                            isSelected
+                              ? 'border-primary-500 bg-primary-50'
+                              : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                          }`}
+                          role={currentQuestion.questionType === 'multi_select' ? 'checkbox' : 'radio'}
+                          aria-checked={isSelected}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`w-6 h-6 ${currentQuestion.questionType === 'multi_select' ? 'rounded-md' : 'rounded-full'} border-2 flex items-center justify-center flex-shrink-0 ${
+                              isSelected
+                                ? 'border-primary-500 bg-primary-500 text-white'
+                                : 'border-gray-300'
+                            }`}>
+                              {isSelected && (
+                                <CheckCircle className="w-4 h-4" />
+                              )}
+                            </div>
+                            <span className="font-medium text-gray-900">{String.fromCharCode(65 + index)}</span>
+                            <span className="flex-1 text-gray-700">{optionText}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </Card>
 
               {/* Navigation */}
@@ -326,7 +404,7 @@ export default function QuizAttempt() {
                 <Button variant="outline" onClick={() => setShowSubmitModal(false)} className="flex-1">
                   Cancel
                 </Button>
-                <Button variant="success" onClick={handleSubmit} rightIcon={<Send className="w-4 h-4" />} loading={submitting} className="flex-1">
+                <Button variant="success" onClick={() => handleSubmit(false)} rightIcon={<Send className="w-4 h-4" />} loading={submitting} className="flex-1">
                   Submit
                 </Button>
               </div>

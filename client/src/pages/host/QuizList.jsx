@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, Filter, ChevronDown, Edit, Trash2, Eye, Copy, MoreVertical } from 'lucide-react';
+import { Plus, Search, Filter, ChevronDown, Edit, Trash2, Eye, Copy, MoreVertical, Globe, EyeOff } from 'lucide-react';
 import { hostApi } from '../../services/hostApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
@@ -14,11 +14,11 @@ import Modal from '../../components/ui/Modal';
 import { getTimeAgo } from '../../utils/helpers';
 
 const sortOptions = [
-  { value: '-createdAt', label: 'Newest First' },
-  { value: 'createdAt', label: 'Oldest First' },
-  { value: 'title', label: 'Title (A-Z)' },
-  { value: '-title', label: 'Title (Z-A)' },
-  { value: '-totalMarks', label: 'Highest Marks' },
+  { value: 'createdAt,desc', label: 'Newest First' },
+  { value: 'createdAt,asc', label: 'Oldest First' },
+  { value: 'title,asc', label: 'Title (A-Z)' },
+  { value: 'title,desc', label: 'Title (Z-A)' },
+  { value: 'totalMarks,desc', label: 'Highest Marks' },
 ];
 
 export default function QuizList() {
@@ -140,9 +140,9 @@ export default function QuizList() {
 
       {/* Filters */}
       <Card className="p-4">
-        <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
+        <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center">
           <div className="relative flex-1 max-w-xs">
-            <Search className="absolute left-3 top-[38px] text-gray-400 w-5 h-5" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
             <Input
               placeholder="Search quizzes..."
               value={filters.search}
@@ -160,17 +160,17 @@ export default function QuizList() {
               ]}
               value={filters.isPublished}
               onChange={(e) => handleFilterChange('isPublished', e.target.value)}
-              className="w-full sm:w-40"
+              wrapperClassName="w-full sm:w-40"
             />
             <Select
-              options={sortOptions.map(o => ({ value: `${o.value},${o.value.startsWith('-') ? 'desc' : 'asc'}`, label: o.label }))}
+              options={sortOptions}
               value={`${filters.sortBy},${filters.sortOrder}`}
               onChange={(e) => {
                 const [sortBy, sortOrder] = e.target.value.split(',');
                 handleFilterChange('sortBy', sortBy);
                 handleFilterChange('sortOrder', sortOrder);
               }}
-              className="w-full sm:w-48"
+              wrapperClassName="w-full sm:w-48"
             />
           </div>
         </div>
@@ -234,6 +234,13 @@ export default function QuizList() {
                       </td>
                       <td className="px-4 py-4 text-center">
                         <div className="flex items-center justify-center gap-2">
+                          <button
+                            onClick={() => handlePublishToggle(quiz)}
+                            className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50 transition-colors"
+                            title={quiz.isPublished ? 'Unpublish' : 'Publish'}
+                          >
+                            {quiz.isPublished ? <EyeOff className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
+                          </button>
                           <Link to={`/host/quizzes/${quiz._id}/edit`} className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50 transition-colors" title="Edit">
                             <Edit className="w-4 h-4" />
                           </Link>

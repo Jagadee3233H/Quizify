@@ -1,23 +1,27 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Trophy, CheckCircle, XCircle, MinusCircle, Award, Clock, Target, Download, Share2, Crown } from 'lucide-react';
+import { ArrowLeft, Trophy, CheckCircle, XCircle, Award, Clock, Crown, Moon, Sun, Activity } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
 import { liveApi } from '../../services/liveApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
-import Chart from '../../components/ui/Chart';
 import Avatar from '../../components/ui/Avatar';
 import Loader from '../../components/ui/Loader';
-import { formatTime, getTimeAgo } from '../../utils/helpers';
+import { getTimeAgo } from '../../utils/helpers';
 
 export default function LiveResult() {
   const { sessionId } = useParams();
   const navigate = useNavigate();
+  const { theme, toggleTheme } = useTheme();
   const [leaderboard, setLeaderboard] = useState([]);
+  const [participants, setParticipants] = useState([]);
+  const [insights, setInsights] = useState([]);
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [myRank, setMyRank] = useState(null);
+  const [feedScope, setFeedScope] = useState('mine');
 
   useEffect(() => {
     fetchResults();
@@ -26,17 +30,27 @@ export default function LiveResult() {
   const fetchResults = async () => {
     setLoading(true);
     try {
-      const [leaderboardRes, sessionRes] = await Promise.all([
+      const [leaderboardRes, sessionRes, insightsRes, participantsRes] = await Promise.all([
         liveApi.getLeaderboard(sessionId),
-        liveApi.getSession(sessionId),
+        liveApi.getSessionById(sessionId),
+        liveApi.getInsights(sessionId),
+        liveApi.getParticipants(sessionId).catch(() => ({ data: { data: [] } })),
       ]);
-      setLeaderboard(leaderboardRes.data.data);
+      setLeaderboard(leaderboardRes.data.data || []);
       setSession(sessionRes.data.data);
+      setInsights(insightsRes.data.data?.questionInsights || []);
+      const pList = participantsRes.data?.data || [];
+      setParticipants(pList);
 
-      // Find my rank (simplified - in real app, would use auth)
-      const me = leaderboardRes.data.data.find(p => p.id === localStorage.getItem('myParticipantId'));
-      if (me) setMyRank(me.rank);
-    } catch (error) {
+      const myPid = localStorage.getItem(`liveParticipant_${sessionId}`) || localStorage.getItem('myParticipantId');
+      const me = (leaderboardRes.data.data || []).find(p => p.id === myPid);
+      if (me) {
+        setMyRank(me.rank);
+        setFeedScope('mine');
+      } else {
+        setFeedScope('all');
+      }
+    } catch {
       toast.error('Failed to load results');
       navigate('/dashboard');
     } finally {
@@ -46,7 +60,7 @@ export default function LiveResult() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
         <Loader size="lg" />
       </div>
     );
@@ -56,19 +70,63 @@ export default function LiveResult() {
 
   const topThree = leaderboard.slice(0, 3);
   const winner = leaderboard[0];
+  const myPid = localStorage.getItem(`liveParticipant_${sessionId}`) || localStorage.getItem('myParticipantId');
+  const totalQuestionCount = session.quiz?.questionCount || insights.length || 0;
+  const insightByIndex = new Map(insights.map((item) => [item.index, item]));
+  const myParticipant = participants.find((p) => p._id === myPid);
+
+  const myFeed = (myParticipant?.answers || [])
+    .slice()
+    .sort((a, b) => a.questionIndex - b.questionIndex)
+    .map((ans) => ({
+      key: `${myParticipant._id}-${ans.questionIndex}`,
+      displayName: myParticipant.displayName,
+      questionIndex: ans.questionIndex,
+      questionText: insightByIndex.get(ans.questionIndex)?.questionText || `Question ${ans.questionIndex + 1}`,
+      isCorrect: ans.isCorrect,
+      marksObtained: ans.marksObtained || 0,
+      timeTaken: ans.timeTaken || 0,
+      submittedAt: ans.submittedAt,
+    }));
+
+  const allFeed = participants
+    .flatMap((p) =>
+      (p.answers || []).map((ans) => ({
+        key: `${p._id}-${ans.questionIndex}`,
+        displayName: p.displayName,
+        isMe: p._id === myPid,
+        questionIndex: ans.questionIndex,
+        questionText: insightByIndex.get(ans.questionIndex)?.questionText || `Question ${ans.questionIndex + 1}`,
+        isCorrect: ans.isCorrect,
+        marksObtained: ans.marksObtained || 0,
+        timeTaken: ans.timeTaken || 0,
+        submittedAt: ans.submittedAt,
+      }))
+    )
+    .sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0));
+
+  const displayedFeed = feedScope === 'mine' && myParticipant ? myFeed : allFeed;
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-4">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 py-12 px-4">
       <div className="max-w-4xl mx-auto space-y-8">
         {/* Header */}
         <div className="flex items-center gap-4">
-          <Link to="/dashboard" className="p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors">
+          <Link to="/home" className="p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
             <ArrowLeft className="w-5 h-5" />
           </Link>
-          <div>
-            <h1 className="text-2xl font-display font-bold text-gray-900">Live Quiz Results</h1>
-            <p className="text-gray-600 mt-1">{session.quiz?.title}</p>
+          <div className="flex-1">
+            <h1 className="text-2xl font-display font-bold text-gray-900 dark:text-white">Live Quiz Results</h1>
+            <p className="text-gray-600 dark:text-gray-400 mt-1">{session.quiz?.title}</p>
           </div>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-300"
+            aria-label="Toggle theme"
+          >
+            {theme === 'light' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+          </button>
         </div>
 
         {/* Winner Podium */}
@@ -132,12 +190,24 @@ export default function LiveResult() {
                   <th className="px-4 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Participant</th>
                   <th className="px-4 py-3 text-center text-sm font-semibold text-gray-600 uppercase tracking-wider">Score</th>
                   <th className="px-4 py-3 text-center text-sm font-semibold text-gray-600 uppercase tracking-wider">Correct</th>
+                  <th className="px-4 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider min-w-[180px]">Progress</th>
                   <th className="px-4 py-3 text-center text-sm font-semibold text-gray-600 uppercase tracking-wider">Accuracy</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {leaderboard.map((player, index) => (
-                  <tr key={player.id} className={`hover:bg-gray-50 ${player.id === localStorage.getItem('myParticipantId') ? 'bg-primary-50' : ''}`}>
+                {leaderboard.map((player, index) => {
+                  const accuracyPct = player.attempts > 0 ? Math.round((player.correctAnswers / player.attempts) * 100) : 0;
+                  const completionBase = totalQuestionCount > 0 ? totalQuestionCount : Math.max(player.attempts || 1, 1);
+                  const progressPct = Math.min(100, Math.round(((player.correctAnswers || 0) / completionBase) * 100));
+                  return (
+                  <tr
+                    key={player.id}
+                    className={`hover:bg-gray-50 ${
+                      player.id === myPid
+                        ? 'bg-primary-50'
+                        : ''
+                    }`}
+                  >
                     <td className="px-4 py-4">
                       {index < 3 ? (
                         <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
@@ -168,14 +238,31 @@ export default function LiveResult() {
                       </div>
                     </td>
                     <td className="px-4 py-4 text-center font-bold text-gray-900">{player.score}</td>
-                    <td className="px-4 py-4 text-center text-gray-600">{player.correctAnswers}</td>
+                    <td className="px-4 py-4 text-center text-gray-600">{player.correctAnswers} / {completionBase}</td>
+                    <td className="px-4 py-4">
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-xs text-gray-600">
+                          <span>{player.attempts || 0}/{completionBase} answered</span>
+                          <span className="font-medium">{progressPct}%</span>
+                        </div>
+                        <div className="progress-bar h-2">
+                          <div
+                            className={`progress-fill ${
+                              progressPct >= 70 ? 'bg-success-500' : progressPct >= 40 ? 'bg-warning-500' : 'bg-primary-500'
+                            }`}
+                            style={{ width: `${progressPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </td>
                     <td className="px-4 py-4 text-center">
                       <Badge variant={player.correctAnswers > 0 ? 'success' : 'error'}>
-                        {player.attempts > 0 ? Math.round((player.correctAnswers / player.attempts) * 100) : 0}%
+                        {accuracyPct}%
                       </Badge>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -209,6 +296,122 @@ export default function LiveResult() {
             </div>
           </div>
         </Card>
+
+        {/* Student Response Feed */}
+        {participants.length > 0 && (
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h2 className="section-title flex items-center gap-2">
+                <Activity className="w-5 h-5 text-primary-600" />
+                Student Response Feed
+              </h2>
+              {myParticipant && (
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant={feedScope === 'mine' ? 'primary' : 'outline'}
+                    onClick={() => setFeedScope('mine')}
+                  >
+                    My Responses ({myFeed.length})
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={feedScope === 'all' ? 'primary' : 'outline'}
+                    onClick={() => setFeedScope('all')}
+                  >
+                    All Students ({allFeed.length})
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {displayedFeed.length === 0 ? (
+              <p className="text-sm text-gray-500 text-center py-6">No responses recorded for this session.</p>
+            ) : (
+              <div className="space-y-2.5 max-h-96 overflow-y-auto">
+                {displayedFeed.map((item) => (
+                  <div
+                    key={item.key}
+                    className={`flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border ${
+                      item.isCorrect
+                        ? 'bg-success-50/70 border-success-200'
+                        : 'bg-error-50/70 border-error-200'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      {item.isCorrect ? (
+                        <CheckCircle className="w-5 h-5 text-success-600 flex-shrink-0" />
+                      ) : (
+                        <XCircle className="w-5 h-5 text-error-600 flex-shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-medium text-sm text-gray-900 truncate">
+                          {feedScope === 'all' && (
+                            <span className="text-primary-700 font-semibold mr-1.5">
+                              {item.displayName}{item.isMe ? ' (You)' : ''}:
+                            </span>
+                          )}
+                          Q{item.questionIndex + 1}. {item.questionText}
+                        </p>
+                        <p className="text-xs text-gray-500 flex items-center gap-2 mt-0.5">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3" /> {item.timeTaken}s
+                          </span>
+                          {item.submittedAt && (
+                            <>
+                              <span>•</span>
+                              <span>{getTimeAgo(item.submittedAt)}</span>
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <Badge variant={item.isCorrect ? 'success' : 'error'}>
+                        {item.isCorrect ? 'Correct' : 'Incorrect'}
+                      </Badge>
+                      <span className="text-sm font-semibold text-gray-900">
+                        +{item.marksObtained} pts
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* Question-by-Question Insights (Wayground-style report) */}
+        {insights.length > 0 && (
+          <Card>
+            <h2 className="section-title mb-4">Question-by-Question Accuracy Breakdown</h2>
+            <div className="space-y-3">
+              {insights.map((item) => (
+                <div key={item.questionId || item.index} className="p-4 rounded-xl bg-gray-50 border border-gray-100">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <p className="font-medium text-gray-900">
+                      Q{item.index + 1}. {item.questionText}
+                    </p>
+                    <div className="flex items-center gap-2 text-xs">
+                      <Badge variant={item.accuracy >= 70 ? 'success' : item.accuracy >= 40 ? 'warning' : 'error'}>
+                        {item.accuracy}% accuracy
+                      </Badge>
+                      <span className="text-gray-500">
+                        {item.correctCount}/{item.totalResponses} correct • avg {item.avgTimeSeconds}s
+                      </span>
+                    </div>
+                  </div>
+                  <div className="progress-bar h-2">
+                    <div
+                      className={`progress-fill ${item.accuracy >= 70 ? 'bg-success-500' : item.accuracy >= 40 ? 'bg-warning-500' : 'bg-error-500'}`}
+                      style={{ width: `${item.accuracy}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
 
         {/* My Performance */}
         {myRank && (

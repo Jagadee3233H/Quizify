@@ -35,6 +35,7 @@ import Avatar from '../../components/ui/Avatar';
 import Chart from '../../components/ui/Chart';
 import Pagination from '../../components/ui/Pagination';
 import { formatTime, getTimeAgo } from '../../utils/helpers';
+import { Loader } from '../../components/ui/Loader';
 
 export default function HostDashboard() {
   const { user } = useAuth();
@@ -52,10 +53,9 @@ export default function HostDashboard() {
 
   const fetchDashboardData = async () => {
     try {
-      const [dashboardRes, quizzesRes, analyticsRes, activityRes] = await Promise.all([
+      const [dashboardRes, quizzesRes, analyticsRes] = await Promise.all([
         hostApi.getDashboard(),
         hostApi.getQuizzes({ limit: 5, sortBy: 'createdAt', sortOrder: 'desc' }),
-        hostApi.getOverallPerformance(),
         hostApi.getOverallPerformance(),
       ]);
       setDashboardData(dashboardRes.data.data);
@@ -72,9 +72,9 @@ export default function HostDashboard() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 size="lg" />
-        <p className="text-gray-600 mt-2">Loading dashboard...</p>
+      <div className="flex flex-col items-center justify-center min-h-[400px] gap-3">
+        <Loader size="lg" />
+        <p className="text-gray-600 dark:text-gray-400">Loading dashboard...</p>
       </div>
     );
   }
@@ -115,12 +115,12 @@ export default function HostDashboard() {
       {/* Stats Grid */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {[
-          { icon: FileQuestion, label: 'Total Quizzes', key: 'totalQuizzes', color: 'primary' },
-          { icon: BookOpen, label: 'Published', key: 'publishedQuizzes', color: 'success' },
-          { icon: Award, label: 'Total Questions', key: 'totalQuestions', color: 'warning' },
-          { icon: Users, label: 'Participants', key: 'totalParticipants', color: 'secondary' },
-          { icon: TrendingUp, label: 'Total Attempts', key: 'totalAttempts', color: 'primary' },
-          { icon: Zap, label: 'Active Live Sessions', key: 'activeLiveSessions', color: 'error' },
+          { icon: FileQuestion, label: 'Total Quizzes', key: 'totalQuizzes', colorClass: 'bg-primary-100 text-primary-600' },
+          { icon: BookOpen, label: 'Published', key: 'publishedQuizzes', colorClass: 'bg-success-100 text-success-600' },
+          { icon: Award, label: 'Total Questions', key: 'totalQuestions', colorClass: 'bg-warning-100 text-warning-600' },
+          { icon: Users, label: 'Participants', key: 'totalParticipants', colorClass: 'bg-secondary-100 text-secondary-600' },
+          { icon: TrendingUp, label: 'Total Attempts', key: 'totalAttempts', colorClass: 'bg-primary-100 text-primary-600' },
+          { icon: Zap, label: 'Active Live Sessions', key: 'activeLiveSessions', colorClass: 'bg-error-100 text-error-600' },
         ].map((stat) => (
           <Card key={stat.key} hover>
             <div className="flex items-start justify-between">
@@ -128,7 +128,7 @@ export default function HostDashboard() {
                 <p className="text-sm font-medium text-gray-500">{stat.label}</p>
                 <p className="text-3xl font-bold text-gray-900 mt-1">{dashboardData?.[stat.key] ?? 0}</p>
               </div>
-              <div className={`w-12 h-12 rounded-xl bg-${stat.color}-100 text-${stat.color}-600 flex items-center justify-center`}>
+              <div className={`w-12 h-12 rounded-xl ${stat.colorClass} flex items-center justify-center`}>
                 <stat.icon className="w-6 h-6" />
               </div>
             </div>
@@ -158,33 +158,6 @@ export default function HostDashboard() {
               <p className="text-2xl font-bold text-primary-600">{recentQuizzes.length}</p>
             </div>
           </div>
-
-          {/* Example: Create Quiz Preview */}
-          <Card className="mt-4 p-4 bg-gradient-to-br from-primary-50 to-primary-100">
-            <h3 className="font-medium text-gray-900 mb-2">Example: Create a New Quiz</h3>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Input
-                  placeholder="Quiz title..."
-                  className="w-full py-2 px-3 rounded-lg border border-primary-200 focus:outline-none focus:border-primary-400"
-                />
-              </div>
-              <div>
-                <select
-                  className="w-full py-2 px-3 rounded-lg border border-gray-200 focus:outline-none focus:border-primary-400"
-                >
-                  <option value="mathematics">Mathematics</option>
-                  <option value="science">Science</option>
-                  <option value="history">History</option>
-                </select>
-              </div>
-            </div>
-            <div className="mt-3">
-              <Button size="sm" onClick={() => toast.info('Quiz creation demo - click to create')}>
-                Create Quiz
-              </Button>
-            </div>
-          </Card>
         </Card>
 
         {/* Live Quiz Dashboard Card */}
@@ -231,7 +204,7 @@ export default function HostDashboard() {
             </div>
           ) : (
             <div className="empty-state h-[150px]">
-              <Loader2 className="empty-state-icon" />
+              <TrendingUp className="empty-state-icon" />
               <h3 className="empty-state-title">No performance data</h3>
               <p className="empty-state-description">Students haven't attempted quizzes yet</p>
             </div>
@@ -352,7 +325,7 @@ export default function HostDashboard() {
               />
             ) : (
               <div className="empty-state h-[250px]">
-                <Loader2 className="empty-state-icon" />
+                <TrendingUp className="empty-state-icon" />
                 <h3 className="empty-state-title">No performance data</h3>
                 <p className="empty-state-description">No performance data available</p>
               </div>

@@ -11,21 +11,14 @@ export function SocketProvider({ children }) {
   const socketRef = useRef(null);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      if (socketRef.current) {
-        socketRef.current.disconnect();
-        socketRef.current = null;
-        setSocket(null);
-        setConnected(false);
-      }
-      return;
-    }
-
-    // Initialize socket connection - use cookies for auth (same as REST API)
-    const newSocket = io(import.meta.env.VITE_API_URL || '', {
+    // Allow both authenticated users (host/student) and guests to connect via Socket.IO
+    const newSocket = io(import.meta.env.VITE_API_URL || 'http://localhost:5000', {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
-      withCredentials: true, // Use cookies for authentication
+      withCredentials: true,
+      auth: {
+        token: localStorage.getItem('token') || undefined,
+      },
       autoConnect: true,
     });
 
@@ -33,12 +26,10 @@ export function SocketProvider({ children }) {
     setSocket(newSocket);
 
     newSocket.on('connect', () => {
-      console.log('Socket connected:', newSocket.id);
       setConnected(true);
     });
 
-    newSocket.on('disconnect', (reason) => {
-      console.log('Socket disconnected:', reason);
+    newSocket.on('disconnect', () => {
       setConnected(false);
     });
 
@@ -53,17 +44,26 @@ export function SocketProvider({ children }) {
       setSocket(null);
       setConnected(false);
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?._id, user?.id]);
 
   const joinSession = useCallback((sessionId, participantId) => {
-    if (socket?.connected) {
+    if (socket) {
       socket.emit('join-session', { sessionId, participantId });
     }
   }, [socket]);
 
-  const submitAnswer = useCallback((sessionId, participantId, questionIndex, optionIndex) => {
-    if (socket?.connected) {
-      socket.emit('submit-answer', { sessionId, participantId, questionIndex, optionIndex });
+  const submitAnswer = useCallback((arg1, participantId, questionIndex, optionIndex) => {
+    if (!socket?.connected) return;
+    if (typeof arg1 === 'object' && arg1 !== null) {
+      socket.emit('submit-answer', arg1);
+    } else {
+      socket.emit('submit-answer', { sessionId: arg1, participantId, questionIndex, optionIndex });
+    }
+  }, [socket]);
+
+  const activatePowerUp = useCallback((sessionId, participantId, type) => {
+    if (socket) {
+      socket.emit('use-powerup', { sessionId, participantId, type });
     }
   }, [socket]);
 
@@ -122,6 +122,7 @@ export function SocketProvider({ children }) {
     connected,
     joinSession,
     submitAnswer,
+    activatePowerUp,
     startSession,
     nextQuestion,
     pauseSession,

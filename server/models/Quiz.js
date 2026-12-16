@@ -63,6 +63,20 @@ const quizSchema = new mongoose.Schema({
     enum: ['unlimited', 'single', 'double'],
     default: 'unlimited',
   },
+  shuffleQuestions: {
+    type: Boolean,
+    default: false,
+  },
+  shuffleOptions: {
+    type: Boolean,
+    default: false,
+  },
+  passingScore: {
+    type: Number,
+    min: [0, 'Passing score cannot be negative'],
+    max: [100, 'Passing score cannot exceed 100'],
+    default: 50,
+  },
 }, {
   timestamps: true,
   toJSON: { virtuals: true },

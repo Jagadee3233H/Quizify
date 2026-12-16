@@ -69,8 +69,16 @@ export const getQuizzes = asyncHandler(async (req, res, next) => {
   const hostId = req.user.id;
 
   const filter = { createdBy: hostId };
-  if (search) filter.$text = { $search: search };
-  if (isPublished !== undefined) filter.isPublished = isPublished === 'true';
+  if (search) {
+    filter.$or = [
+      { title: { $regex: search, $options: 'i' } },
+      { description: { $regex: search, $options: 'i' } },
+      { subject: { $regex: search, $options: 'i' } },
+    ];
+  }
+  if (isPublished !== undefined && isPublished !== '') {
+    filter.isPublished = isPublished === true || isPublished === 'true';
+  }
 
   const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 };
 
@@ -98,7 +106,7 @@ export const getQuizById = asyncHandler(async (req, res, next) => {
     .populate('createdBy', 'name')
     .populate({
       path: 'questions',
-      select: 'questionText options correctAnswer marks difficulty order',
+      select: 'questionType questionText options correctAnswer correctAnswers acceptedAnswers explanation timeLimit marks difficulty order',
       options: { sort: { order: 1 } },
     });
 
@@ -203,6 +211,54 @@ export const addQuestion = asyncHandler(async (req, res, next) => {
   );
 });
 
+export const bulkAddQuestions = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { questions: incomingQuestions } = req.body;
+  const hostId = req.user.id;
+
+  const quiz = await Quiz.findOne({ _id: id, createdBy: hostId });
+  if (!quiz) {
+    throw new ApiError(404, 'Quiz not found');
+  }
+
+  if (quiz.isPublished) {
+    throw new ApiError(400, 'Cannot modify questions of a published quiz');
+  }
+
+  if (!Array.isArray(incomingQuestions) || incomingQuestions.length === 0) {
+    throw new ApiError(400, 'Provide an array of questions to import');
+  }
+
+  const lastQuestion = await Question.findOne({ quizId: id }).sort({ order: -1 });
+  let nextOrder = lastQuestion ? lastQuestion.order + 1 : 0;
+
+  const created = [];
+  for (const item of incomingQuestions.slice(0, 50)) {
+    const q = await Question.create({
+      questionType: item.questionType || 'multiple_choice',
+      questionText: item.questionText,
+      options: item.options || [],
+      correctAnswer: item.correctAnswer ?? 0,
+      correctAnswers: item.correctAnswers || [],
+      acceptedAnswers: item.acceptedAnswers || [],
+      explanation: item.explanation || '',
+      timeLimit: item.timeLimit || 30,
+      marks: item.marks || 1,
+      difficulty: item.difficulty || 'medium',
+      quizId: id,
+      order: nextOrder++,
+    });
+    quiz.questions.push(q._id);
+    created.push(q);
+  }
+
+  await quiz.updateTotalMarks();
+
+  res.status(201).json(
+    new ApiResponse(201, { count: created.length, questions: created }, `${created.length} questions imported successfully`)
+  );
+});
+
 export const updateQuestion = asyncHandler(async (req, res, next) => {
   const { id } = req.params; // questionId
   const hostId = req.user.id;
@@ -293,17 +349,21 @@ export const reorderQuestions = asyncHandler(async (req, res, next) => {
 export const getQuizPerformance = asyncHandler(async (req, res, next) => {
   const { id } = req.params;
   const hostId = req.user.id;
-  const { page = 1, limit = 20 } = req.query;
+  const { page = 1, limit = 20, sortBy = 'submittedAt', sortOrder = 'desc' } = req.query;
 
-  const quiz = await Quiz.findOne({ _id: id, createdBy: hostId });
+  const quiz = await Quiz.findOne({ _id: id, createdBy: hostId }).lean();
   if (!quiz) {
     throw new ApiError(404, 'Quiz not found');
   }
 
+  const allowedSortFields = ['submittedAt', 'percentage', 'timeTaken', 'marksObtained'];
+  const safeSortField = allowedSortFields.includes(sortBy) ? sortBy : 'submittedAt';
+  const sort = { [safeSortField]: sortOrder === 'asc' ? 1 : -1 };
+
   const options = {
     page: parseInt(page),
     limit: parseInt(limit),
-    sort: { submittedAt: -1 },
+    sort,
     populate: [
       { path: 'studentId', select: 'name email' },
     ],
@@ -317,11 +377,20 @@ export const getQuizPerformance = asyncHandler(async (req, res, next) => {
     ? Math.round(allAttempts.reduce((sum, a) => sum + a.percentage, 0) / allAttempts.length)
     : 0;
 
+  const passThreshold = quiz.passingScore ?? 50;
   const stats = {
+    quiz: {
+      _id: quiz._id,
+      title: quiz.title,
+      subject: quiz.subject,
+      category: quiz.category,
+      totalMarks: quiz.totalMarks,
+      passingScore: passThreshold,
+    },
     totalAttempts: allAttempts.length,
     averageScore: avgScore,
     passRate: allAttempts.length > 0
-      ? Math.round((allAttempts.filter(a => a.percentage >= 50).length / allAttempts.length) * 100)
+      ? Math.round((allAttempts.filter(a => a.percentage >= passThreshold).length / allAttempts.length) * 100)
       : 0,
     attempts: attempts.docs,
     pagination: {
@@ -346,15 +415,16 @@ export const getOverallPerformance = asyncHandler(async (req, res, next) => {
     .populate('quizId', 'title subject')
     .lean();
 
+  const validAttempts = allAttempts.filter(a => a.studentId);
   const totalAttempts = allAttempts.length;
-  const uniqueStudents = new Set(allAttempts.map(a => a.studentId._id.toString())).size;
+  const uniqueStudents = new Set(validAttempts.map(a => a.studentId._id.toString())).size;
   const averageScore = totalAttempts > 0
     ? Math.round(allAttempts.reduce((sum, a) => sum + a.percentage, 0) / totalAttempts)
     : 0;
 
   // Top performers
   const studentScores = {};
-  allAttempts.forEach(a => {
+  validAttempts.forEach(a => {
     const studentId = a.studentId._id.toString();
     if (!studentScores[studentId]) {
       studentScores[studentId] = { student: a.studentId, scores: [], attempts: 0 };

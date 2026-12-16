@@ -11,7 +11,7 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    environment: 'jsdom',
+    environment: 'node',
     setupFiles: './src/test/setup.js',
     include: ['tests/unit/**/*.{test,spec}.{js,jsx}'],
     exclude: ['node_modules', 'dist', 'tests/e2e'],

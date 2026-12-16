@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle, XCircle, MinusCircle, Award, Clock, Target, Download, Share2 } from 'lucide-react';
 import { studentApi } from '../../services/studentApi';
@@ -16,22 +16,22 @@ export default function QuizResult() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchResult();
-  }, [attemptId]);
-
-  const fetchResult = async () => {
+  const fetchResult = useCallback(async () => {
     setLoading(true);
     try {
       const response = await studentApi.getQuizResult(attemptId);
       setResult(response.data.data);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load results');
       navigate('/dashboard');
     } finally {
       setLoading(false);
     }
-  };
+  }, [attemptId, navigate]);
+
+  useEffect(() => {
+    fetchResult();
+  }, [fetchResult]);
 
   if (loading) {
     return (
@@ -53,23 +53,34 @@ export default function QuizResult() {
   }
 
   const { quiz, answers, percentage, marksObtained, totalMarks, correctAnswers, incorrectAnswers, unanswered, timeTaken, submittedAt } = result;
-
-  const passed = percentage >= 50;
-
-  const answerStats = [
-    { label: 'Correct', value: correctAnswers, color: 'success', icon: CheckCircle },
-    { label: 'Incorrect', value: incorrectAnswers, color: 'error', icon: XCircle },
-    { label: 'Unanswered', value: unanswered, color: 'warning', icon: MinusCircle },
-  ];
+  const passingThreshold = quiz?.passingScore ?? 50;
+  const passed = percentage >= passingThreshold;
 
   const scoreChartData = [
     { name: 'Score', value: percentage },
     { name: 'Remaining', value: 100 - percentage },
   ];
 
+  const handleDownloadPdf = () => {
+    window.print();
+  };
+
+  const handleShare = async () => {
+    const shareText = `I scored ${percentage}% (${marksObtained}/${totalMarks}) on "${quiz?.title}" in Quizify!`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${quiz?.title} Result`, text: shareText, url: window.location.href });
+      } else {
+        await navigator.clipboard.writeText(`${shareText} ${window.location.href}`);
+        toast.success('Result link copied to clipboard!');
+      }
+    } catch {
+      toast.success('Ready to share');
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex items-center gap-4">
         <Link to="/dashboard" className="p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors">
           <ArrowLeft className="w-5 h-5" />
@@ -81,12 +92,12 @@ export default function QuizResult() {
       </div>
 
       {/* Score Summary */}
-      <Card className="bg-gradient-to-br from-primary-600 via-primary-700 to-secondary-700 text-white">
+      <Card className="bg-gradient-to-br from-primary-600 via-primary-700 to-secondary-700 text-white border-0">
         <div className="grid lg:grid-cols-4 gap-6 p-2">
           <div className="lg:col-span-2">
             <div className="flex items-center gap-2 mb-2">
               <Badge variant={passed ? 'success' : 'error'} className="text-white bg-white/20">
-                {passed ? 'PASSED' : 'NEEDS IMPROVEMENT'}
+                {passed ? 'PASSED' : 'NEEDS IMPROVEMENT'} (Pass: {passingThreshold}%)
               </Badge>
               {percentage >= 80 && (
                 <Badge variant="warning" className="text-white bg-white/20">Excellent!</Badge>
@@ -99,7 +110,7 @@ export default function QuizResult() {
             <p className="text-primary-100">
               {passed
                 ? 'Great job! You have a good understanding of this topic.'
-                : 'Keep practicing! Review the incorrect answers to improve.'}
+                : 'Keep practicing! Review the explanations and incorrect answers to improve.'}
             </p>
           </div>
 
@@ -159,10 +170,10 @@ export default function QuizResult() {
         <div className="flex items-center justify-between mb-6">
           <h2 className="section-title">Answer Review</h2>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" leftIcon={<Download className="w-4 h-4" />}>
-              Download PDF
+            <Button variant="outline" size="sm" onClick={handleDownloadPdf} leftIcon={<Download className="w-4 h-4" />}>
+              Print / PDF
             </Button>
-            <Button variant="outline" size="sm" leftIcon={<Share2 className="w-4 h-4" />}>
+            <Button variant="outline" size="sm" onClick={handleShare} leftIcon={<Share2 className="w-4 h-4" />}>
               Share
             </Button>
           </div>
@@ -172,14 +183,22 @@ export default function QuizResult() {
           {answers?.map((answer, index) => {
             const isCorrect = answer.isCorrect;
             const selectedIdx = answer.selectedOptionIndex;
+            const selectedIndices = answer.selectedOptionIndices || [];
             const correctIdx = answer.correctAnswerIndex;
+            const correctIndices = answer.correctAnswerIndices || [];
+            const qType = answer.questionType || 'multiple_choice';
+            const hasResponse = qType === 'fill_blank'
+              ? Boolean(answer.textAnswer)
+              : qType === 'multi_select'
+              ? selectedIndices.length > 0
+              : selectedIdx !== undefined && selectedIdx !== null;
 
             return (
               <div
                 key={answer.questionId}
                 className={`p-4 rounded-xl border ${
                   isCorrect ? 'border-success-200 bg-success-50' :
-                  selectedIdx !== undefined ? 'border-error-200 bg-error-50' :
+                  hasResponse ? 'border-error-200 bg-error-50' :
                   'border-warning-200 bg-warning-50'
                 }`}
               >
@@ -187,7 +206,7 @@ export default function QuizResult() {
                   <div className="flex items-start gap-3 flex-1">
                     <span className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold flex-shrink-0 mt-0.5 ${
                       isCorrect ? 'bg-success-100 text-success-600' :
-                      selectedIdx !== undefined ? 'bg-error-100 text-error-600' :
+                      hasResponse ? 'bg-error-100 text-error-600' :
                       'bg-warning-100 text-warning-600'
                     }`}>
                       {index + 1}
@@ -198,9 +217,9 @@ export default function QuizResult() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 flex-shrink-0">
-                    <Badge variant={isCorrect ? 'success' : selectedIdx !== undefined ? 'error' : 'warning'}>
-                      {isCorrect ? <CheckCircle className="w-3 h-3 mr-1" /> : selectedIdx !== undefined ? <XCircle className="w-3 h-3 mr-1" /> : <MinusCircle className="w-3 h-3 mr-1" />}
-                      {isCorrect ? 'Correct' : selectedIdx !== undefined ? 'Incorrect' : 'Skipped'}
+                    <Badge variant={isCorrect ? 'success' : hasResponse ? 'error' : 'warning'}>
+                      {isCorrect ? <CheckCircle className="w-3 h-3 mr-1" /> : hasResponse ? <XCircle className="w-3 h-3 mr-1" /> : <MinusCircle className="w-3 h-3 mr-1" />}
+                      {isCorrect ? 'Correct' : hasResponse ? 'Incorrect' : 'Skipped'}
                     </Badge>
                     <span className="text-sm font-medium text-gray-900">
                       {isCorrect ? `+${answer.marksObtained}` : '0'} / {answer.marks}
@@ -208,38 +227,64 @@ export default function QuizResult() {
                   </div>
                 </div>
 
-                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 ml-11">
-                  {answer.options?.map((option, optIndex) => (
-                    <div
-                      key={optIndex}
-                      className={`p-3 rounded-xl text-sm flex items-center gap-2 ${
-                        optIndex === correctIdx
-                          ? 'bg-success-50 border border-success-200'
-                          : optIndex === selectedIdx && !isCorrect
-                          ? 'bg-error-50 border border-error-200'
-                          : 'bg-gray-50 border border-gray-200'
-                      }`}
-                    >
-                      <span className="w-6 h-6 rounded-full border flex items-center justify-center text-xs font-medium flex-shrink-0 ${
-                        optIndex === correctIdx
-                          ? 'border-success-500 bg-success-500 text-white'
-                          : optIndex === selectedIdx && !isCorrect
-                          ? 'border-error-500 bg-error-500 text-white'
-                          : 'border-gray-300 text-gray-600'
-                      }">
-                        {String.fromCharCode(65 + optIndex)}
-                        {optIndex === correctIdx && <CheckCircle className="w-3 h-3" />}
-                        {optIndex === selectedIdx && !isCorrect && <XCircle className="w-3 h-3" />}
-                      </span>
-                      <span className={`truncate ${
-                        optIndex === correctIdx ? 'text-success-700 font-medium' :
-                        optIndex === selectedIdx && !isCorrect ? 'text-error-700' : 'text-gray-700'
-                      }`}>
-                        {option.text}
-                      </span>
+                {qType === 'fill_blank' ? (
+                  <div className="ml-11 grid sm:grid-cols-2 gap-3 text-sm">
+                    <div className="p-3 rounded-xl bg-white/70 border border-gray-200">
+                      <span className="text-gray-500 block text-xs">Your Answer</span>
+                      <span className="font-medium text-gray-900">{answer.textAnswer || 'No answer'}</span>
                     </div>
-                  ))}
-                </div>
+                    <div className="p-3 rounded-xl bg-success-50 border border-success-200">
+                      <span className="text-success-700 block text-xs">Accepted Answer(s)</span>
+                      <span className="font-medium text-success-700">{(answer.acceptedAnswers || []).join(', ')}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 ml-11">
+                    {answer.options?.map((option, optIndex) => {
+                      const isOptionCorrect = qType === 'multi_select'
+                        ? correctIndices.includes(optIndex)
+                        : optIndex === correctIdx;
+                      const isOptionSelected = qType === 'multi_select'
+                        ? selectedIndices.includes(optIndex)
+                        : optIndex === selectedIdx;
+                      return (
+                        <div
+                          key={optIndex}
+                          className={`p-3 rounded-xl text-sm flex items-center gap-2 ${
+                            isOptionCorrect
+                              ? 'bg-success-50 border border-success-200'
+                              : isOptionSelected && !isOptionCorrect
+                              ? 'bg-error-50 border border-error-200'
+                              : 'bg-gray-50 border border-gray-200'
+                          }`}
+                        >
+                          <span className={`w-6 h-6 rounded-full border flex items-center justify-center text-xs font-medium flex-shrink-0 ${
+                            isOptionCorrect
+                              ? 'border-success-500 bg-success-500 text-white'
+                              : isOptionSelected && !isOptionCorrect
+                              ? 'border-error-500 bg-error-500 text-white'
+                              : 'border-gray-300 text-gray-600'
+                          }`}>
+                            {String.fromCharCode(65 + optIndex)}
+                          </span>
+                          <span className={`truncate ${
+                            isOptionCorrect ? 'text-success-700 font-medium' :
+                            isOptionSelected && !isOptionCorrect ? 'text-error-700' : 'text-gray-700'
+                          }`}>
+                            {option.text}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {answer.explanation && (
+                  <div className="ml-11 mt-3 p-3 rounded-xl bg-primary-50 border border-primary-200 text-sm text-primary-900">
+                    <span className="font-semibold">Explanation: </span>
+                    {answer.explanation}
+                  </div>
+                )}
               </div>
             );
           })}

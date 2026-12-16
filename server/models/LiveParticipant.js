@@ -11,6 +11,20 @@ const participantAnswerSchema = new mongoose.Schema({
     min: [0, 'Selected option index must be at least 0'],
     max: [5, 'Selected option index cannot exceed 5'],
   },
+  selectedOptionIndices: {
+    type: [Number],
+    default: [],
+  },
+  textAnswer: {
+    type: String,
+    trim: true,
+    default: '',
+  },
+  powerUpUsed: {
+    type: String,
+    enum: ['none', 'double_points', 'fifty_fifty', 'time_freeze'],
+    default: 'none',
+  },
   isCorrect: {
     type: Boolean,
     default: false,
@@ -54,7 +68,24 @@ const liveParticipantSchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+  streak: {
+    type: Number,
+    default: 0,
+  },
+  maxStreak: {
+    type: Number,
+    default: 0,
+  },
+  powerUps: {
+    doublePoints: { type: Number, default: 1 },
+    fiftyFifty: { type: Number, default: 1 },
+    timeFreeze: { type: Number, default: 1 },
+  },
   attempts: {
+    type: Number,
+    default: 0,
+  },
+  joinCount: {
     type: Number,
     default: 0,
   },

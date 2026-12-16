@@ -9,6 +9,7 @@ export const hostApi = {
   deleteQuiz: (id) => api.delete(`/host/quizzes/${id}`),
   publishQuiz: (id) => api.post(`/host/quizzes/${id}/publish`),
   addQuestion: (quizId, data) => api.post(`/host/quizzes/${quizId}/questions`, data),
+  bulkAddQuestions: (quizId, questions) => api.post(`/host/quizzes/${quizId}/questions/bulk`, { questions }),
   updateQuestion: (id, data) => api.put(`/host/questions/${id}`, data),
   deleteQuestion: (id) => api.delete(`/host/questions/${id}`),
   reorderQuestions: (quizId, data) => api.put(`/host/quizzes/${quizId}/questions/reorder`, data),

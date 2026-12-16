@@ -41,6 +41,7 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
       : '/profile';
 
   const navigation = [
+    { name: 'Home', href: '/home', roles: ['student', 'host', 'admin'] },
     { name: 'Dashboard', href: dashboardHref, roles: ['student', 'host', 'admin'] },
     { name: 'Explore', href: '/explore', roles: ['student'] },
     { name: 'History', href: '/history', roles: ['student'] },
@@ -58,26 +59,26 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
   const isActive = (href) => location.pathname === href || (href !== '/' && location.pathname.startsWith(href));
 
   return (
-    <header className={`sticky top-0 z-40 ${variant === 'transparent' ? 'bg-transparent' : 'bg-white/90 backdrop-blur-lg border-b border-gray-100'}`}>
+    <header className={`sticky top-0 z-40 ${variant === 'transparent' ? 'bg-transparent' : 'bg-white/90 dark:bg-gray-900/90 backdrop-blur-lg border-b border-gray-100 dark:border-gray-800'}`}>
       <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
         <div className="flex h-16 items-center justify-between">
           <div className="flex items-center gap-4">
             {onSidebarOpen && (
               <button
                 onClick={onSidebarOpen}
-                className="lg:hidden p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                className="lg:hidden p-2 rounded-xl text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                 aria-label="Open sidebar"
               >
                 <Menu className="w-5 h-5" />
               </button>
             )}
-            <Link to="/" className={`flex items-center gap-2 ${onSidebarOpen ? 'lg:hidden' : ''}`} aria-label="Quizify Home">
+            <Link to={isAuthenticated ? '/home' : '/'} className={`flex items-center gap-2 ${onSidebarOpen ? 'lg:hidden' : ''}`} aria-label="Quizify Home">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center">
                 <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                 </svg>
               </div>
-              <span className="font-display font-bold text-xl text-gray-900">Quizify</span>
+              <span className="font-display font-bold text-xl text-gray-900 dark:text-white">Quizify</span>
             </Link>
 
             <div className="hidden md:flex md:gap-1">
@@ -87,8 +88,8 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
                   to={item.href}
                   className={`px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
                     isActive(item.href)
-                      ? 'bg-primary-50 text-primary-700'
-                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                      ? 'bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
+                      : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800'
                   }`}
                 >
                   {item.name}
@@ -100,7 +101,7 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
           <div className="flex items-center gap-3">
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+              className="p-2 rounded-xl text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
             >
               {theme === 'light' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
@@ -110,20 +111,20 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
               <div className="relative">
                 <button
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-gray-100 transition-colors"
+                  className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                   aria-expanded={userMenuOpen}
                   aria-haspopup="true"
                 >
                   <Avatar name={user?.name} src={user?.profileImage} size="sm" />
-                  <span className="hidden sm:block text-sm font-medium text-gray-700">{user?.name}</span>
+                  <span className="hidden sm:block text-sm font-medium text-gray-700 dark:text-gray-200">{user?.name}</span>
                   <ChevronDown className="w-4 h-4 text-gray-400" />
                 </button>
 
                 {userMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-50 animate-scale-in">
-                    <div className="px-4 py-3 border-b border-gray-100">
-                      <p className="font-medium text-gray-900">{user?.name}</p>
-                      <p className="text-sm text-gray-500">{user?.email}</p>
+                  <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-gray-900 rounded-xl shadow-lg border border-gray-100 dark:border-gray-800 py-1 z-50 animate-scale-in">
+                    <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800">
+                      <p className="font-medium text-gray-900 dark:text-white">{user?.name}</p>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">{user?.email}</p>
                       <Badge variant="outlinePrimary" className="mt-1">{user?.role}</Badge>
                     </div>
                     <Link
@@ -158,7 +159,7 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
 
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+              className="md:hidden p-2 rounded-xl text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-menu"
               aria-label="Toggle menu"
@@ -169,7 +170,7 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
         </div>
 
         {mobileMenuOpen && (
-          <div id="mobile-menu" className="md:hidden py-4 border-t border-gray-100 animate-slide-down">
+          <div id="mobile-menu" className="md:hidden py-4 border-t border-gray-100 dark:border-gray-800 animate-slide-down">
             <div className="flex flex-col gap-2">
               {userNavItems.map((item) => (
                 <Link
@@ -177,8 +178,8 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
                   to={item.href}
                   className={`px-3 py-2.5 rounded-xl text-base font-medium transition-colors ${
                     isActive(item.href)
-                      ? 'bg-primary-50 text-primary-700'
-                      : 'text-gray-600 hover:bg-gray-50'
+                      ? 'bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
+                      : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
                   }`}
                   onClick={() => setMobileMenuOpen(false)}
                 >
@@ -186,7 +187,7 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
                 </Link>
               ))}
               {!isAuthenticated && (
-                <div className="pt-4 border-t border-gray-100 flex flex-col gap-2">
+                <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-col gap-2">
                   <Link to="/login" className="btn-outline btn-md w-full" onClick={() => setMobileMenuOpen(false)}>
                     Login
                   </Link>

@@ -20,6 +20,11 @@ const questionSchema = new mongoose.Schema({
     ref: 'Quiz',
     required: [true, 'Quiz ID is required'],
   },
+  questionType: {
+    type: String,
+    enum: ['multiple_choice', 'true_false', 'multi_select', 'fill_blank'],
+    default: 'multiple_choice',
+  },
   questionText: {
     type: String,
     required: [true, 'Question text is required'],
@@ -30,6 +35,7 @@ const questionSchema = new mongoose.Schema({
     type: [optionSchema],
     validate: {
       validator: function (options) {
+        if (this.questionType === 'fill_blank') return true;
         return options.length >= 2 && options.length <= 6;
       },
       message: 'Question must have between 2 and 6 options',
@@ -43,15 +49,29 @@ const questionSchema = new mongoose.Schema({
   },
   correctAnswer: {
     type: Number,
-    required: [true, 'Correct answer index is required'],
     min: [0, 'Correct answer index must be at least 0'],
     max: [5, 'Correct answer index cannot exceed 5'],
-    validate: {
-      validator: function (value) {
-        return this.options && this.options[value] !== undefined;
-      },
-      message: 'Correct answer index must point to a valid option',
-    },
+    default: 0,
+  },
+  correctAnswers: {
+    type: [Number],
+    default: [],
+  },
+  acceptedAnswers: {
+    type: [String],
+    default: [],
+  },
+  explanation: {
+    type: String,
+    trim: true,
+    maxlength: [1000, 'Explanation cannot exceed 1000 characters'],
+    default: '',
+  },
+  timeLimit: {
+    type: Number,
+    min: [5, 'Time limit must be at least 5 seconds'],
+    max: [900, 'Time limit cannot exceed 900 seconds'],
+    default: 30,
   },
   marks: {
     type: Number,
@@ -80,17 +100,41 @@ questionSchema.index({ quizId: 1 });
 questionSchema.index({ quizId: 1, order: 1 });
 questionSchema.index({ createdAt: -1 });
 
-// Ensure correctAnswer option is marked as correct
+// Synchronize option isCorrect flags before saving
 questionSchema.pre('save', function (next) {
-  this.options.forEach((option, index) => {
-    option.isCorrect = index === this.correctAnswer;
-  });
+  if (this.questionType === 'multi_select') {
+    const correctSet = new Set(
+      this.correctAnswers && this.correctAnswers.length > 0
+        ? this.correctAnswers
+        : [this.correctAnswer]
+    );
+    this.correctAnswers = [...correctSet];
+    this.options.forEach((option, index) => {
+      option.isCorrect = correctSet.has(index);
+    });
+  } else if (this.questionType !== 'fill_blank') {
+    this.options.forEach((option, index) => {
+      option.isCorrect = index === this.correctAnswer;
+    });
+  }
   next();
 });
 
-// Validate correctAnswer is within options range
+// Validate answer configuration by question type
 questionSchema.pre('validate', function (next) {
-  if (this.options && this.correctAnswer >= this.options.length) {
+  if (this.questionType === 'fill_blank') {
+    if (!Array.isArray(this.acceptedAnswers) || this.acceptedAnswers.filter(Boolean).length === 0) {
+      this.invalidate('acceptedAnswers', 'At least one accepted answer is required for fill-in-the-blank questions');
+    }
+  } else if (this.questionType === 'multi_select') {
+    if (!this.options || this.options.length < 2) {
+      this.invalidate('options', 'Multi-select question must have at least 2 options');
+    } else if (!Array.isArray(this.correctAnswers) || this.correctAnswers.length === 0) {
+      if (this.correctAnswer === undefined || this.correctAnswer >= this.options.length) {
+        this.invalidate('correctAnswers', 'At least one correct answer is required');
+      }
+    }
+  } else if (this.options && (this.correctAnswer === undefined || this.correctAnswer >= this.options.length)) {
     this.invalidate('correctAnswer', 'Correct answer index is out of bounds');
   }
   next();

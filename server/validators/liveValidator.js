@@ -4,12 +4,18 @@ export const createLiveSessionSchema = Joi.object({
   quizId: Joi.string().required().messages({
     'string.empty': 'Quiz ID is required',
   }),
+  mode: Joi.string().valid('instructor_paced', 'classic', 'test').default('instructor_paced'),
+  questionTimeLimit: Joi.number().integer().min(5).max(300).optional(),
   settings: Joi.object({
     showLeaderboard: Joi.boolean().default(true),
-    showCorrectAnswer: Joi.boolean().default(false),
+    showCorrectAnswer: Joi.boolean().default(true),
     allowLateJoin: Joi.boolean().default(true),
     shuffleQuestions: Joi.boolean().default(false),
     shuffleOptions: Joi.boolean().default(false),
+    enablePowerUps: Joi.boolean().default(true),
+    speedBonus: Joi.boolean().default(true),
+    useNameFactory: Joi.boolean().default(false),
+    useQuestionTimers: Joi.boolean().default(false),
   }).default({}),
   accessPolicy: Joi.string().valid('unlimited', 'single', 'double').default('unlimited'),
 });
@@ -20,33 +26,28 @@ export const joinLiveSessionSchema = Joi.object({
     'string.length': 'Game PIN must be 6 digits',
     'string.pattern.base': 'Game PIN must be 6 digits',
   }),
-  guestName: Joi.string().trim().min(2).max(50).when('userId', {
-    is: Joi.exist(),
-    then: Joi.forbidden(),
-    otherwise: Joi.required(),
-  }).messages({
-    'string.empty': 'Guest name is required for guest participants',
+  guestName: Joi.string().trim().min(2).max(50).allow('').optional().messages({
     'string.min': 'Name must be at least 2 characters',
     'string.max': 'Name cannot exceed 50 characters',
   }),
   userId: Joi.string().optional(),
+  asGuest: Joi.boolean().optional(),
 });
 
 export const submitAnswerSchema = Joi.object({
   sessionId: Joi.string().required().messages({
     'string.empty': 'Session ID is required',
   }),
+  participantId: Joi.string().optional(),
   questionIndex: Joi.number().integer().min(0).required().messages({
     'number.base': 'Question index must be a number',
     'number.min': 'Question index must be at least 0',
     'any.required': 'Question index is required',
   }),
-  optionIndex: Joi.number().integer().min(0).max(5).required().messages({
-    'number.base': 'Option index must be a number',
-    'number.min': 'Option index must be at least 0',
-    'number.max': 'Option index cannot exceed 5',
-    'any.required': 'Option index is required',
-  }),
+  optionIndex: Joi.number().integer().min(0).max(5).optional(),
+  selectedOptionIndices: Joi.array().items(Joi.number().integer().min(0).max(5)).optional(),
+  textAnswer: Joi.string().trim().max(500).allow('').optional(),
+  powerUp: Joi.string().valid('none', 'double_points', 'fifty_fifty', 'time_freeze').default('none'),
 });
 
 export const hostControlSchema = Joi.object({

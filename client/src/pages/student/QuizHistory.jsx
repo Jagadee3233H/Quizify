@@ -1,24 +1,26 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Filter, ChevronDown, Calendar, Award, Target, Clock, Download } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Filter, Calendar, Award, Target, Clock, Download, Search } from 'lucide-react';
 import { studentApi } from '../../services/studentApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import Input from '../../components/ui/Input';
 import Table from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import { Loader } from '../../components/ui/Loader';
 import { formatTime, getTimeAgo } from '../../utils/helpers';
 
 const sortOptions = [
-  { value: '-submittedAt', label: 'Newest First' },
-  { value: 'submittedAt', label: 'Oldest First' },
-  { value: '-percentage', label: 'Highest Score' },
-  { value: 'percentage', label: 'Lowest Score' },
+  { value: 'submittedAt,desc', label: 'Newest First' },
+  { value: 'submittedAt,asc', label: 'Oldest First' },
+  { value: 'percentage,desc', label: 'Highest Score' },
+  { value: 'percentage,asc', label: 'Lowest Score' },
 ];
 
 export default function QuizHistory() {
+  const navigate = useNavigate();
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, totalPages: 1, totalDocs: 0 });
@@ -69,6 +71,43 @@ export default function QuizHistory() {
     return 'error';
   };
 
+  const handleExportCsv = () => {
+    if (!history.length) {
+      toast.error('No history records to export');
+      return;
+    }
+    const headers = ['Quiz Title', 'Subject', 'Category', 'Marks Obtained', 'Total Marks', 'Percentage', 'Time Taken (s)', 'Submitted At'];
+    const rows = history.map(h => [
+      `"${(h.quizId?.title || '').replace(/"/g, '""')}"`,
+      `"${(h.quizId?.subject || '').replace(/"/g, '""')}"`,
+      `"${(h.quizId?.category || '').replace(/"/g, '""')}"`,
+      h.marksObtained,
+      h.totalMarks,
+      `${h.percentage}%`,
+      h.timeTaken || 0,
+      new Date(h.submittedAt).toISOString(),
+    ].join(','));
+    const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'quiz-history.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('Quiz history exported!');
+  };
+
+  const filteredHistory = filters.search.trim()
+    ? history.filter((h) => {
+        const q = filters.search.trim().toLowerCase();
+        return (
+          (h.quizId?.title || '').toLowerCase().includes(q) ||
+          (h.quizId?.subject || '').toLowerCase().includes(q) ||
+          (h.quizId?.category || '').toLowerCase().includes(q)
+        );
+      })
+    : history;
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -92,22 +131,30 @@ export default function QuizHistory() {
           <h1 className="text-2xl font-display font-bold text-gray-900">Quiz History</h1>
           <p className="text-gray-600 mt-1">Review your past quiz attempts</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="w-56">
+            <Input
+              placeholder="Filter history..."
+              value={filters.search}
+              onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
+              leftIcon={<Search className="w-4 h-4 text-gray-400" />}
+            />
+          </div>
           <div className="relative">
-            <Filter className="absolute left-3 top-[38px] text-gray-400 w-4 h-4" />
+            <Filter className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
             <select
               value={`${filters.sortBy},${filters.sortOrder}`}
               onChange={(e) => handleSortChange(e.target.value)}
-              className="input pl-10 pr-8 w-56"
+              className="input pl-9 pr-8 py-2.5 w-52"
             >
               {sortOptions.map(opt => (
-                <option key={opt.value} value={`${opt.value},${opt.value.startsWith('-') ? 'desc' : 'asc'}`}>
+                <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
             </select>
           </div>
-          <Button variant="outline" size="sm" leftIcon={<Download className="w-4 h-4" />}>
+          <Button variant="outline" size="md" onClick={handleExportCsv} leftIcon={<Download className="w-4 h-4" />}>
             Export
           </Button>
         </div>
@@ -149,14 +196,18 @@ export default function QuizHistory() {
 
       {/* History Table */}
       <Card>
-        {history.length === 0 ? (
+        {filteredHistory.length === 0 ? (
           <div className="empty-state py-12">
             <Calendar className="empty-state-icon" />
-            <h3 className="empty-state-title">No quiz attempts yet</h3>
-            <p className="empty-state-description">Start taking quizzes to build your history</p>
-            <Link to="/explore">
-              <Button leftIcon={<Award className="w-4 h-4" />}>Explore Quizzes</Button>
-            </Link>
+            <h3 className="empty-state-title">{history.length === 0 ? 'No quiz attempts yet' : 'No matching attempts'}</h3>
+            <p className="empty-state-description">
+              {history.length === 0 ? 'Start taking quizzes to build your history' : 'Try a different search term'}
+            </p>
+            {history.length === 0 && (
+              <Link to="/explore">
+                <Button leftIcon={<Award className="w-4 h-4" />}>Explore Quizzes</Button>
+              </Link>
+            )}
           </div>
         ) : (
           <>
@@ -173,8 +224,8 @@ export default function QuizHistory() {
                 </Table.Row>
               </Table.Header>
               <Table.Body>
-                {history.map((attempt) => (
-                  <Table.Row key={attempt._id} clickable onClick={() => window.location.href = `/result/${attempt._id}`}>
+                {filteredHistory.map((attempt) => (
+                  <Table.Row key={attempt._id} clickable onClick={() => navigate(`/result/${attempt._id}`)}>
                     <Table.Cell>
                       <div>
                         <p className="font-medium text-gray-900 truncate max-w-xs">{attempt.quizId?.title}</p>

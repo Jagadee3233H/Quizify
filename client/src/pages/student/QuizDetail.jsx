@@ -29,7 +29,7 @@ export default function QuizDetail() {
       setCanAttempt(response.data.data.canAttempt);
       setAttemptsUsed(response.data.data.attemptsUsed);
     } catch (error) {
-      toast.error('Failed to load quiz');
+      toast.error(error.response?.data?.message || 'Failed to load quiz');
       navigate('/explore');
     } finally {
       setLoading(false);
@@ -41,9 +41,9 @@ export default function QuizDetail() {
     setStarting(true);
     try {
       const response = await studentApi.startQuizAttempt(id);
-      navigate(`/attempt/${id}`);
+      navigate(`/attempt/${id}`, { state: { attemptData: response.data.data } });
     } catch (error) {
-      toast.error('Failed to start quiz');
+      toast.error(error.response?.data?.message || 'Failed to start quiz');
     } finally {
       setStarting(false);
     }
@@ -148,13 +148,17 @@ export default function QuizDetail() {
                     </span>
                     <div className="flex-1">
                       <p className="font-medium text-gray-900">{question.questionText}</p>
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {question.options?.map((opt, optIndex) => (
-                          <Badge key={optIndex} variant="outline" className="text-xs">
-                            {String.fromCharCode(65 + optIndex)}. {opt.text.substring(0, 50)}{opt.text.length > 50 ? '...' : ''}
-                          </Badge>
-                        ))}
-                      </div>
+                      {question.questionType === 'fill_blank' ? (
+                        <p className="text-xs text-primary-600 mt-1">Fill in the Blank</p>
+                      ) : (
+                        <div className="flex flex-wrap gap-2 mt-2">
+                          {question.options?.map((opt, optIndex) => (
+                            <Badge key={optIndex} variant="outline" className="text-xs">
+                              {String.fromCharCode(65 + optIndex)}. {opt.text.substring(0, 50)}{opt.text.length > 50 ? '...' : ''}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
                       <p className="text-xs text-gray-500 mt-1">{question.marks} marks • {question.difficulty}</p>
                     </div>
                   </div>

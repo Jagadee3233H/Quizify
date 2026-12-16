@@ -64,7 +64,7 @@ export default function UserManagement() {
 
   const handleDeleteUser = async () => {
     try {
-      await adminApi.deleteHost(deletingUserId); // Using deleteHost as generic delete
+      await adminApi.deleteUser(deletingUserId);
       toast.success('User deleted successfully');
       setDeleteModalOpen(false);
       setDeletingUserId(null);
@@ -76,7 +76,7 @@ export default function UserManagement() {
 
   const toggleUserStatus = async (user) => {
     try {
-      await adminApi.updateHost(user._id, { isActive: !user.isActive }); // Using updateHost as generic update
+      await adminApi.updateUser(user._id, { isActive: !user.isActive });
       toast.success(`User ${!user.isActive ? 'activated' : 'deactivated'}`);
       fetchUsers();
     } catch (error) {
@@ -120,9 +120,9 @@ export default function UserManagement() {
 
       {/* Filters */}
       <Card className="p-4">
-        <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
+        <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center">
           <div className="relative flex-1 max-w-xs">
-            <Search className="absolute left-3 top-[38px] text-gray-400 w-5 h-5" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
             <Input
               placeholder="Search users..."
               value={filters.search}
@@ -141,7 +141,7 @@ export default function UserManagement() {
               ]}
               value={filters.role}
               onChange={(e) => handleFilterChange('role', e.target.value)}
-              className="w-full sm:w-40"
+              wrapperClassName="w-full sm:w-40"
             />
             <Select
               options={[
@@ -151,15 +151,15 @@ export default function UserManagement() {
               ]}
               value={filters.isActive}
               onChange={(e) => handleFilterChange('isActive', e.target.value)}
-              className="w-full sm:w-40"
+              wrapperClassName="w-full sm:w-40"
             />
             <Select
               options={[
-                { value: '-createdAt', label: 'Newest First' },
-                { value: 'createdAt', label: 'Oldest First' },
-                { value: 'name', label: 'Name (A-Z)' },
-                { value: '-name', label: 'Name (Z-A)' },
-                { value: 'lastLogin', label: 'Last Login' },
+                { value: 'createdAt,desc', label: 'Newest First' },
+                { value: 'createdAt,asc', label: 'Oldest First' },
+                { value: 'name,asc', label: 'Name (A-Z)' },
+                { value: 'name,desc', label: 'Name (Z-A)' },
+                { value: 'lastLogin,desc', label: 'Last Login' },
               ]}
               value={`${filters.sortBy},${filters.sortOrder}`}
               onChange={(e) => {
@@ -167,7 +167,7 @@ export default function UserManagement() {
                 handleFilterChange('sortBy', sortBy);
                 handleFilterChange('sortOrder', sortOrder);
               }}
-              className="w-full sm:w-48"
+              wrapperClassName="w-full sm:w-48"
             />
           </div>
         </div>

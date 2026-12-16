@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, User, Mail, Lock, Shield, AlertCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../../context/AuthContext';
+import { getRedirectAfterLogin } from '../../routes/roleGuards';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import toast from '../../components/ui/Toast';
@@ -29,7 +30,11 @@ export default function Register() {
     handleSubmit,
     watch,
     formState: { errors },
-  } = useForm();
+  } = useForm({
+    defaultValues: {
+      role: 'student',
+    },
+  });
 
   const confirmPassword = watch('confirmPassword');
 
@@ -37,9 +42,9 @@ export default function Register() {
     setIsLoading(true);
     setLocalError(null);
     try {
-      await registerUser(data);
+      const authData = await registerUser(data);
       toast.success('Account created successfully!');
-      navigate('/dashboard');
+      navigate(getRedirectAfterLogin(authData?.user?.role), { replace: true });
     } catch (error) {
       // Error is set in auth context, also set local error for immediate display
       const errorMessage = error.response?.data?.message || 'Registration failed. Please try again.';
@@ -95,6 +100,22 @@ export default function Register() {
           autoComplete="email"
           disabled={isLoading}
         />
+
+        <div>
+          <label htmlFor="role" className="label flex items-center gap-1.5">
+            <Shield className="w-4 h-4 text-gray-400" />
+            Account Type
+          </label>
+          <select
+            id="role"
+            className="input w-full"
+            disabled={isLoading}
+            {...register('role')}
+          >
+            <option value="student">Student (Take Quizzes & Live Games)</option>
+            <option value="host">Quiz Creator / Host (Create & Host Quizzes)</option>
+          </select>
+        </div>
 
         <div className="relative">
           <Input

@@ -8,7 +8,7 @@ const HostLayout = () => {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors duration-200 overflow-x-hidden">
       <Sidebar
         variant="host"
         collapsed={sidebarCollapsed}
@@ -16,9 +16,9 @@ const HostLayout = () => {
         mobileOpen={mobileSidebarOpen}
         onMobileClose={() => setMobileSidebarOpen(false)}
       />
-      <div className={`flex flex-col min-h-screen transition-all duration-300 ${sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'}`}>
+      <div className={`flex flex-col min-h-screen min-w-0 ${sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'}`}>
         <Header onSidebarOpen={() => setMobileSidebarOpen(true)} />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

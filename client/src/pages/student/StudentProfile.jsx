@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { User, Mail, Lock, Shield, Camera, Save, Loader2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../../context/AuthContext';
@@ -23,6 +23,15 @@ export default function StudentProfile() {
     },
   });
 
+  useEffect(() => {
+    if (user) {
+      profileForm.reset({
+        name: user.name || '',
+        email: user.email || '',
+      });
+    }
+  }, [user, profileForm]);
+
   const passwordForm = useForm({
     defaultValues: {
       currentPassword: '',
@@ -38,7 +47,7 @@ export default function StudentProfile() {
       toast.success('Profile updated successfully!');
       refreshUser();
     } catch (error) {
-      // Error handled by auth context
+      toast.error(error.response?.data?.message || 'Failed to update profile');
     } finally {
       setProfileLoading(false);
     }
@@ -50,11 +59,12 @@ export default function StudentProfile() {
       await changePassword({
         currentPassword: data.currentPassword,
         newPassword: data.newPassword,
+        confirmPassword: data.confirmPassword,
       });
       toast.success('Password changed successfully!');
       passwordForm.reset();
     } catch (error) {
-      // Error handled by auth context
+      toast.error(error.response?.data?.message || 'Failed to change password');
     } finally {
       setPasswordLoading(false);
     }

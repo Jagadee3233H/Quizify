@@ -1,9 +1,12 @@
-import { Outlet } from 'react-router-dom';
-import { Link } from 'react-router-dom';
+import { Outlet, Link } from 'react-router-dom';
+import { Moon, Sun } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
 
 const AuthLayout = () => {
+  const { theme, toggleTheme } = useTheme();
+
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex transition-colors duration-200">
       <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-primary-600 via-primary-700 to-secondary-700 p-12 flex-col justify-between relative overflow-hidden">
         <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-10" />
         <div className="relative z-10">
@@ -64,7 +67,15 @@ const AuthLayout = () => {
         </div>
       </div>
 
-      <div className="flex-1 min-h-screen flex items-center justify-center p-4 sm:p-8 lg:p-12">
+      <div className="flex-1 min-h-screen flex items-center justify-center p-4 sm:p-8 lg:p-12 relative">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="absolute top-4 right-4 p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+        >
+          {theme === 'light' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+        </button>
         <div className="w-full max-w-md min-h-full">
           <div className="lg:hidden mb-8">
             <Link to="/" className="flex items-center gap-2 justify-center" aria-label="Quizify Home">
@@ -73,7 +84,7 @@ const AuthLayout = () => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                 </svg>
               </div>
-              <span className="font-display font-bold text-2xl text-gray-900">Quizify</span>
+              <span className="font-display font-bold text-2xl text-gray-900 dark:text-white">Quizify</span>
             </Link>
           </div>
           <Outlet />

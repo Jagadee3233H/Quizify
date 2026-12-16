@@ -7,6 +7,14 @@
     <meta name="description" content="Quizify - Interactive Quiz and Learning Management Platform" />
     <meta name="theme-color" content="#4f46e5" />
     <title>Quizify - Interactive Learning Platform</title>
+    <script>
+      (function () {
+        var theme = localStorage.getItem('theme');
+        if (theme === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">

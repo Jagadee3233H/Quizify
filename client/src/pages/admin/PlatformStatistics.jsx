@@ -34,6 +34,18 @@ export default function PlatformStatistics() {
     }
   };
 
+  const handleExportReport = () => {
+    if (!statistics) return;
+    const blob = new Blob([JSON.stringify(statistics, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'quizify-platform-statistics.json';
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('Platform statistics exported!');
+  };
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -77,7 +89,7 @@ export default function PlatformStatistics() {
               className="input w-40"
             />
           </div>
-          <Button variant="outline" leftIcon={<Download className="w-4 h-4" />}>
+          <Button variant="outline" onClick={handleExportReport} leftIcon={<Download className="w-4 h-4" />}>
             Export Report
           </Button>
         </div>

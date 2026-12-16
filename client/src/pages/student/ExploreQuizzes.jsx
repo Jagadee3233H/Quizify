@@ -145,10 +145,10 @@ export default function ExploreQuizzes() {
 
       {/* Filters */}
       <Card className="p-4">
-        <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center">
           {/* Search field */}
-          <div className="relative flex-1 flex items-center">
-            <Search className="absolute left-3 text-gray-400 w-5 h-5" />
+          <div className="relative sm:col-span-2">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
             <Input
               placeholder="Search quizzes..."
               value={filters.search}
@@ -158,32 +158,30 @@ export default function ExploreQuizzes() {
           </div>
 
           {/* Filter controls */}
-          <div className="flex flex-wrap gap-3">
-            <Select
-              options={[{ value: '', label: 'All Subjects' }, ...subjects.map(s => ({ value: s, label: s }))]}
-              value={filters.subject}
-              onChange={(e) => handleFilterChange('subject', e.target.value)}
-              className="w-40"
-            />
-            <Select
-              options={[{ value: '', label: 'All Categories' }, ...categories.map(c => ({ value: c, label: c }))]}
-              value={filters.category}
-              onChange={(e) => handleFilterChange('category', e.target.value)}
-              className="w-40"
-            />
-            <Select
-              options={difficulties}
-              value={filters.difficulty}
-              onChange={(e) => handleFilterChange('difficulty', e.target.value)}
-              className="w-32"
-            />
-            <Select
-              options={sortOptions.map(o => ({ value: o.value, label: o.label }))}
-              value={`${filters.sortBy},${filters.sortOrder}`}
-              onChange={(e) => handleSortChange(e.target.value)}
-              className="w-40"
-            />
-          </div>
+          <Select
+            options={[{ value: '', label: 'All Subjects' }, ...subjects.map(s => ({ value: s, label: s }))]}
+            value={filters.subject}
+            onChange={(e) => handleFilterChange('subject', e.target.value)}
+            wrapperClassName="w-full"
+          />
+          <Select
+            options={[{ value: '', label: 'All Categories' }, ...categories.map(c => ({ value: c, label: c }))]}
+            value={filters.category}
+            onChange={(e) => handleFilterChange('category', e.target.value)}
+            wrapperClassName="w-full"
+          />
+          <Select
+            options={difficulties}
+            value={filters.difficulty}
+            onChange={(e) => handleFilterChange('difficulty', e.target.value)}
+            wrapperClassName="w-full"
+          />
+          <Select
+            options={sortOptions.map(o => ({ value: o.value, label: o.label }))}
+            value={`${filters.sortBy},${filters.sortOrder}`}
+            onChange={(e) => handleSortChange(e.target.value)}
+            wrapperClassName="w-full"
+          />
         </div>
       </Card>
 

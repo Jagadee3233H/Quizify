@@ -21,8 +21,8 @@ export const register = asyncHandler(async (req, res, next) => {
     throw new ApiError(400, 'User with this email already exists');
   }
 
-  // Only allow student registration via public endpoint
-  const userRole = role === 'host' || role === 'admin' ? 'student' : role;
+  // Allow student or host registration via public endpoint; never allow self-assigned admin
+  const userRole = role === 'host' ? 'host' : 'student';
 
   const user = await User.create({
     name,

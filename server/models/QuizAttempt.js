@@ -12,6 +12,15 @@ const answerSchema = new mongoose.Schema({
     min: [0, 'Selected option index must be at least 0'],
     max: [5, 'Selected option index cannot exceed 5'],
   },
+  selectedOptionIndices: {
+    type: [Number],
+    default: [],
+  },
+  textAnswer: {
+    type: String,
+    trim: true,
+    default: '',
+  },
   isCorrect: {
     type: Boolean,
     default: false,

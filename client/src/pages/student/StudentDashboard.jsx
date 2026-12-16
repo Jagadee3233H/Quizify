@@ -21,6 +21,7 @@ import {
   History,
   Folder,
   FileText,
+  Zap,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { studentApi } from '../../services/studentApi';
@@ -35,6 +36,7 @@ import Avatar from '../../components/ui/Avatar';
 import Chart from '../../components/ui/Chart';
 import Pagination from '../../components/ui/Pagination';
 import { formatTime, getTimeAgo } from '../../utils/helpers';
+import { Loader } from '../../components/ui/Loader';
 
 export default function StudentDashboard() {
   const { user } = useAuth();
@@ -85,9 +87,9 @@ export default function StudentDashboard() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 size="lg" />
-        <p className="text-gray-600 mt-2">Loading dashboard...</p>
+      <div className="flex flex-col items-center justify-center min-h-[400px] gap-3">
+        <Loader size="lg" />
+        <p className="text-gray-600 dark:text-gray-400">Loading dashboard...</p>
       </div>
     );
   }
@@ -117,6 +119,11 @@ export default function StudentDashboard() {
           <Link to="/explore">
             <Button leftIcon={<BookOpen className="w-4 h-4" />}>
               Explore Quizzes
+            </Button>
+          </Link>
+          <Link to="/live/join">
+            <Button variant="secondary" leftIcon={<Zap className="w-4 h-4" />}>
+              Join Live Quiz
             </Button>
           </Link>
         </div>
@@ -150,8 +157,8 @@ export default function StudentDashboard() {
       {/* Interactive Feature Cards */}
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Quiz Exploration Card */}
-        <Card className="lg:col-span-2">
-          <div className="p-6 hover:bg-primary-50 transition-colors cursor-pointer" onClick={() => navigate('/explore')}>
+        <Card className="min-w-0">
+          <div className="p-2 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-xl transition-colors cursor-pointer" onClick={() => navigate('/explore')}>
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-xl bg-primary-100 flex items-center justify-center flex-shrink-0">
                 <BookOpen className="w-6 h-6 text-primary-600" />
@@ -160,62 +167,38 @@ export default function StudentDashboard() {
                 <h3 className="font-semibold text-gray-900">Explore Quizzes</h3>
                 <p className="text-sm text-gray-500">Browse and attempt quizzes from various subjects</p>
               </div>
-              <div className="w-8 h-8 rounded-xl bg-primary-500 flex items-center justify-center flex-shrink-0">
-                <ChevronRight className="w-4 h-4 text-primary-400" />
+              <div className="w-8 h-8 rounded-xl bg-primary-500 text-white flex items-center justify-center flex-shrink-0">
+                <ChevronRight className="w-4 h-4" />
               </div>
             </div>
-            <div className="mt-3 pt-3 border-t border-primary-200">
+            <div className="mt-3 pt-3 border-t border-primary-200 dark:border-primary-800">
               <p className="text-sm text-gray-500">Total Available</p>
               <p className="text-2xl font-bold text-primary-600">{dashboardData?.totalQuizzesAvailable ?? 0}</p>
             </div>
           </div>
-
-        {/* Example Quiz Creation Preview */}
-        <Card className="mt-4 p-4 bg-gradient-to-br from-primary-50 to-primary-100">
-            <h3 className="font-medium text-gray-900 mb-2">Example: Create Your First Quiz</h3>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Input
-                  placeholder="Quiz title..."
-                  className="w-full py-2 px-3 rounded-lg border border-primary-200 focus:outline-none focus:border-primary-400"
-                />
-              </div>
-              <div>
-                <Select
-                  options={[{ value: 'mathematics', label: 'Mathematics' }, { value: 'science', label: 'Science' }, { value: 'history', label: 'History' }]}
-                  className="w-full py-2 px-3 rounded-lg border border-gray-200 focus:outline-none focus:border-primary-400"
-                />
-              </div>
-            </div>
-            <div className="mt-3">
-              <Button size="sm" onClick={() => toast.info('Quiz creation demo - click to create')}>
-                Create Quiz
-              </Button>
-            </div>
-          </Card>
         </Card>
 
         {/* Performance Analytics Card */}
-        <Card>
+        <Card className="min-w-0">
           <h2 className="section-title mb-3">Performance Trends</h2>
           {performanceData?.recentPerformance?.length > 0 ? (
             <Chart
               type="line"
-              data={performanceData.recentPerformance.slice(-10).map((p, i) => ({
+              data={performanceData.recentPerformance.slice(-10).map((p) => ({
                 date: new Date(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
                 score: p.score,
               }))}
               xKey="date"
               yKeys={['score']}
-              height={250}
+              height={220}
               colors={['#6366f1']}
               curveType="natural"
               showGrid
               showTooltip
             />
           ) : (
-            <div className="empty-state h-[250px]">
-              <Loader2 className="empty-state-icon" />
+            <div className="empty-state h-[220px]">
+              <BarChart3 className="empty-state-icon" />
               <h3 className="empty-state-title">No performance data</h3>
               <p className="empty-state-description">Complete quizzes to see your trend</p>
             </div>
@@ -231,7 +214,7 @@ export default function StudentDashboard() {
         </Card>
 
         {/* Quiz History Card */}
-        <Card>
+        <Card className="min-w-0">
           <h2 className="section-title mb-3">Quiz History</h2>
           {recentActivity.length === 0 ? (
             <div className="empty-state py-8">
@@ -351,7 +334,7 @@ export default function StudentDashboard() {
               />
             ) : (
               <div className="empty-state h-[250px]">
-                <Loader2 className="empty-state-icon" />
+                <BarChart3 className="empty-state-icon" />
                 <h3 className="empty-state-title">No performance data</h3>
                 <p className="empty-state-description">Complete quizzes to see your performance trend</p>
               </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Users, BookOpen, Award, Zap, TrendingUp, Clock, Download, Filter, ChevronDown, CheckCircle } from 'lucide-react';
 import { adminApi } from '../../services/adminApi';
 import toast from '../../components/ui/Toast';
@@ -26,11 +27,12 @@ export default function AdminDashboard() {
       const [dashboardRes, usersRes, quizzesRes, sessionsRes] = await Promise.all([
         adminApi.getDashboard(),
         adminApi.getUsers({ limit: 5, sortBy: 'createdAt', sortOrder: 'desc' }),
-        adminApi.getUsers({ limit: 5, sortBy: 'createdAt', sortOrder: 'desc' }), // This should be getQuizzes but we don't have that endpoint yet
+        adminApi.getQuizzes({ limit: 5, sortBy: 'createdAt', sortOrder: 'desc' }),
         adminApi.getLiveSessions({ limit: 5, sortBy: 'createdAt', sortOrder: 'desc' }),
       ]);
       setDashboardData(dashboardRes.data.data);
       setRecentUsers(usersRes.data.data.docs);
+      setRecentQuizzes(quizzesRes.data.data.docs);
       setRecentLiveSessions(sessionsRes.data.data.docs);
     } catch (error) {
       toast.error('Failed to load dashboard data');
@@ -163,30 +165,38 @@ export default function AdminDashboard() {
           <Card>
             <h2 className="section-title mb-4">Quick Actions</h2>
             <div className="space-y-3">
-              <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<Users className="w-5 h-5" />}>
-                <div>
-                  <p className="font-medium text-gray-900">Manage Hosts</p>
-                  <p className="text-sm text-gray-500">View and manage quiz creators</p>
-                </div>
-              </Button>
-              <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<BookOpen className="w-5 h-5" />}>
-                <div>
-                  <p className="font-medium text-gray-900">View All Quizzes</p>
-                  <p className="text-sm text-gray-500">Browse platform quizzes</p>
-                </div>
-              </Button>
-              <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<Zap className="w-5 h-5" />}>
-                <div>
-                  <p className="font-medium text-gray-900">Live Sessions</p>
-                  <p className="text-sm text-gray-500">Monitor active competitions</p>
-                </div>
-              </Button>
-              <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<TrendingUp className="w-5 h-5" />}>
-                <div>
-                  <p className="font-medium text-gray-900">Platform Statistics</p>
-                  <p className="text-sm text-gray-500">View detailed analytics</p>
-                </div>
-              </Button>
+              <Link to="/admin/hosts" className="block">
+                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<Users className="w-5 h-5" />}>
+                  <div>
+                    <p className="font-medium text-gray-900">Manage Hosts</p>
+                    <p className="text-sm text-gray-500">View and manage quiz creators</p>
+                  </div>
+                </Button>
+              </Link>
+              <Link to="/admin/users" className="block">
+                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<BookOpen className="w-5 h-5" />}>
+                  <div>
+                    <p className="font-medium text-gray-900">Manage Users</p>
+                    <p className="text-sm text-gray-500">View and manage all accounts</p>
+                  </div>
+                </Button>
+              </Link>
+              <Link to="/admin/live-sessions" className="block">
+                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<Zap className="w-5 h-5" />}>
+                  <div>
+                    <p className="font-medium text-gray-900">Live Sessions</p>
+                    <p className="text-sm text-gray-500">Monitor active competitions</p>
+                  </div>
+                </Button>
+              </Link>
+              <Link to="/admin/statistics" className="block">
+                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<TrendingUp className="w-5 h-5" />}>
+                  <div>
+                    <p className="font-medium text-gray-900">Platform Statistics</p>
+                    <p className="text-sm text-gray-500">View detailed analytics</p>
+                  </div>
+                </Button>
+              </Link>
             </div>
           </Card>
         </div>
@@ -198,7 +208,9 @@ export default function AdminDashboard() {
         <Card>
           <div className="flex items-center justify-between mb-4">
             <h2 className="section-title">Recent Users</h2>
-            <Button variant="ghost" size="sm">View All</Button>
+            <Link to="/admin/users">
+              <Button variant="ghost" size="sm">View All</Button>
+            </Link>
           </div>
           <Table>
             <Table.Header>
@@ -249,7 +261,9 @@ export default function AdminDashboard() {
         <Card>
           <div className="flex items-center justify-between mb-4">
             <h2 className="section-title">Recent Live Sessions</h2>
-            <Button variant="ghost" size="sm">View All</Button>
+            <Link to="/admin/live-sessions">
+              <Button variant="ghost" size="sm">View All</Button>
+            </Link>
           </div>
           <Table>
             <Table.Header>

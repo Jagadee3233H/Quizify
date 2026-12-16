@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import mongoosePaginate from 'mongoose-paginate-v2';
 
 const userSchema = new mongoose.Schema({
@@ -89,7 +90,6 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
 
 // Generate password reset token
 userSchema.methods.generateResetPasswordToken = function () {
-  const crypto = require('crypto');
   const resetToken = crypto.randomBytes(32).toString('hex');
 
   // Hash token and set to resetPasswordToken field
@@ -103,7 +103,6 @@ userSchema.methods.generateResetPasswordToken = function () {
 
 // Verify password reset token
 userSchema.methods.verifyResetPasswordToken = function (token) {
-  const crypto = require('crypto');
   const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
 
   return this.resetPasswordToken === hashedToken && this.resetPasswordExpire > Date.now();

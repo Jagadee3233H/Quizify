@@ -77,9 +77,8 @@ const Sidebar = ({
           { name: 'Quiz Details', href: '/explore', routePath: '/quizzes/:id', matchRegex: /^\/quizzes\/[^/]+$/, icon: Eye },
           { name: 'Attempt Quiz', href: '/explore', routePath: '/attempt/:quizId', matchRegex: /^\/attempt\/[^/]+$/, icon: FileQuestion },
           { name: 'Quiz Result', href: '/history', routePath: '/result/:attemptId', matchRegex: /^\/result\/[^/]+$/, icon: Award },
-          { name: 'Live Waiting Room', href: '/explore', routePath: '/live/waiting/:sessionId', matchRegex: /^\/live\/waiting\/[^/]+$/, icon: Zap },
-          { name: 'Live Quiz Interface', href: '/explore', routePath: '/live/quiz/:sessionId', matchRegex: /^\/live\/quiz\/[^/]+$/, icon: Trophy },
-          { name: 'Live Result', href: '/history', routePath: '/live/result/:sessionId', matchRegex: /^\/live\/result\/[^/]+$/, icon: TrendingUp },
+          { name: 'Join Live Quiz', href: '/live/join', routePath: '/live/join', matchRegex: /^\/live\/(join|waiting|quiz)/, icon: Zap },
+          { name: 'Live Result', href: '/live/join', routePath: '/live/result/:sessionId', matchRegex: /^\/live\/result\/[^/]+$/, icon: TrendingUp },
         ],
       },
     ],
@@ -100,7 +99,7 @@ const Sidebar = ({
           { name: 'Edit Quiz', href: '/host/quizzes', routePath: '/host/quizzes/:id/edit', matchRegex: /^\/host\/quizzes\/[^/]+\/edit$/, icon: Edit },
           { name: 'Manage Questions', href: '/host/quizzes', routePath: '/host/quizzes/:id/questions', matchRegex: /^\/host\/quizzes\/[^/]+\/questions$/, icon: BookOpen },
           { name: 'Quiz Performance', href: '/host/quizzes', routePath: '/host/quizzes/:id/performance', matchRegex: /^\/host\/quizzes\/[^/]+\/performance$/, icon: BarChart3 },
-          { name: 'Live Waiting Room', href: '/host/live', routePath: '/host/live/:sessionId', matchRegex: /^\/host\/live\/[^/]+$/, icon: Trophy },
+          { name: 'Live Quiz Management', href: '/host/live', routePath: '/host/live/:sessionId', matchRegex: /^\/host\/live\/[^/]+$/, icon: Trophy },
         ],
       },
     ],
@@ -133,9 +132,9 @@ const Sidebar = ({
 
   if (collapsed) {
     return (
-      <aside className="fixed left-0 top-0 z-40 w-16 h-screen bg-white border-r border-gray-100 hidden lg:flex flex-col transition-all duration-300">
-        <div className="flex h-16 items-center justify-center border-b border-gray-100">
-          <Link to="/" className="flex items-center justify-center" aria-label="Quizify Home">
+      <aside className="fixed left-0 top-0 z-40 w-16 h-screen bg-white dark:bg-gray-900 border-r border-gray-100 dark:border-gray-800 hidden lg:flex flex-col transition-all duration-300">
+        <div className="flex h-16 items-center justify-center border-b border-gray-100 dark:border-gray-800">
+          <Link to="/home" className="flex items-center justify-center" aria-label="Quizify Home">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center">
               <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
@@ -151,8 +150,8 @@ const Sidebar = ({
               to={item.href}
               className={`flex items-center justify-center px-3 py-2.5 rounded-xl transition-colors ${
                 isActive(item)
-                  ? 'bg-primary-50 text-primary-700'
-                  : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+                  ? 'bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
               }`}
               title={`${item.name} (${item.routePath})`}
               aria-label={item.name}
@@ -162,10 +161,10 @@ const Sidebar = ({
           ))}
         </nav>
 
-        <div className="p-2 border-t border-gray-100">
+        <div className="p-2 border-t border-gray-100 dark:border-gray-800">
           <button
             onClick={onToggle}
-            className="flex items-center justify-center w-full px-3 py-2.5 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-50 transition-colors"
+            className="flex items-center justify-center w-full px-3 py-2.5 rounded-xl text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             aria-label="Expand sidebar"
             title="Expand sidebar"
           >
@@ -178,18 +177,18 @@ const Sidebar = ({
 
   return (
     <aside
-      className={`fixed left-0 top-0 z-40 w-64 h-screen bg-white border-r border-gray-100 flex flex-col transition-transform duration-300 ${
+      className={`fixed left-0 top-0 z-40 w-64 h-screen bg-white dark:bg-gray-900 border-r border-gray-100 dark:border-gray-800 flex flex-col transition-transform duration-300 ${
         mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
       }`}
     >
-      <div className="flex h-16 items-center justify-between px-4 border-b border-gray-100 flex-shrink-0">
-        <Link to="/" className="flex items-center gap-2" aria-label="Quizify Home">
+      <div className="flex h-16 items-center justify-between px-4 border-b border-gray-100 dark:border-gray-800 flex-shrink-0">
+        <Link to="/home" className="flex items-center gap-2" aria-label="Quizify Home">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center">
             <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
             </svg>
           </div>
-          <span className="font-display font-bold text-xl text-gray-900">Quizify</span>
+          <span className="font-display font-bold text-xl text-gray-900 dark:text-white">Quizify</span>
         </Link>
 
         <div className="flex items-center gap-1">
@@ -228,8 +227,8 @@ const Sidebar = ({
                     to={item.href}
                     className={`flex items-start gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
                       active
-                        ? 'bg-primary-50 text-primary-700'
-                        : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
+                        ? 'bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
+                        : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800'
                     }`}
                     onClick={() => onMobileClose?.()}
                   >
@@ -263,7 +262,7 @@ const Sidebar = ({
                   value={livePin}
                   onChange={(e) => setLivePin(e.target.value)}
                   placeholder="Enter PIN..."
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:border-primary-400"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:border-primary-400"
                 />
                 <button
                   type="submit"
@@ -278,30 +277,34 @@ const Sidebar = ({
         )}
       </nav>
 
-      <div className="p-3 border-t border-gray-100 flex-shrink-0">
+      <div className="p-3 border-t border-gray-100 dark:border-gray-800 flex-shrink-0">
         <div className="flex items-center gap-3 px-3 py-2">
           <Avatar name={user?.name} src={user?.profileImage} size="md" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-gray-900 truncate">{user?.name}</p>
-            <p className="text-xs text-gray-500 truncate">{user?.email}</p>
+            <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{user?.name}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user?.email}</p>
           </div>
         </div>
         <div className="mt-2 space-y-1">
           <Link
-            to="/"
-            className="flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+            to="/home"
+            className={`flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
+              location.pathname === '/home'
+                ? 'bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
+                : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800'
+            }`}
             onClick={() => onMobileClose?.()}
           >
             <span className="flex items-center gap-3">
               <Home className="w-4 h-4" />
               Home
             </span>
-            <span className="text-[11px] font-mono text-gray-400">/</span>
+            <span className="text-[11px] font-mono text-gray-400">/home</span>
           </Link>
           {variant !== 'admin' && (
             <Link
               to={profileRoute}
-              className="flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+              className="flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
               onClick={() => onMobileClose?.()}
             >
               <span className="flex items-center gap-3">

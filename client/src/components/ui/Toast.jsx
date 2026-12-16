@@ -11,10 +11,10 @@ const ToastContainer = ({ toasts, onDismiss }) => {
   };
 
   const backgrounds = {
-    success: 'bg-success-50 border-success-200',
-    error: 'bg-error-50 border-error-200',
-    info: 'bg-primary-50 border-primary-200',
-    warning: 'bg-warning-50 border-warning-200',
+    success: 'bg-success-50 dark:bg-success-950/90 border-success-200 dark:border-success-800',
+    error: 'bg-error-50 dark:bg-error-950/90 border-error-200 dark:border-error-800',
+    info: 'bg-primary-50 dark:bg-primary-950/90 border-primary-200 dark:border-primary-800',
+    warning: 'bg-warning-50 dark:bg-warning-950/90 border-warning-200 dark:border-warning-800',
   };
 
   return createPortal(

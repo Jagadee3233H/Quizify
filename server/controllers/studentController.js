@@ -5,13 +5,13 @@ import User from '../models/User.js';
 import ApiError from '../utils/ApiError.js';
 import ApiResponse from '../utils/ApiResponse.js';
 import asyncHandler from '../utils/asyncHandler.js';
-import { paginationHelper } from '../utils/helpers.js';
+import { paginationHelper, shuffleArray, gradeQuestionAnswer, formatStudentOptions } from '../utils/helpers.js';
 
 export const getDashboard = asyncHandler(async (req, res, next) => {
   const studentId = req.user.id;
 
-  // Get overall stats
-  const attempts = await QuizAttempt.find({ studentId }).lean();
+  // Get overall stats (completed attempts only)
+  const attempts = await QuizAttempt.find({ studentId, status: 'completed' }).lean();
   const totalQuizzes = await Quiz.countDocuments({ isPublished: true });
   const attemptedQuizzes = new Set(attempts.map(a => a.quizId.toString())).size;
 
@@ -22,8 +22,8 @@ export const getDashboard = asyncHandler(async (req, res, next) => {
     bestPerformance = Math.max(...attempts.map(a => a.percentage));
   }
 
-  // Recent activity (last 5 attempts)
-  const recentAttempts = await QuizAttempt.find({ studentId })
+  // Recent activity (last 5 completed attempts)
+  const recentAttempts = await QuizAttempt.find({ studentId, status: 'completed' })
     .sort({ submittedAt: -1 })
     .limit(5)
     .populate('quizId', 'title subject category')
@@ -49,7 +49,12 @@ export const getQuizzes = asyncHandler(async (req, res, next) => {
   const filter = { isPublished: true };
 
   if (search) {
-    filter.$text = { $search: search };
+    filter.$or = [
+      { title: { $regex: search, $options: 'i' } },
+      { description: { $regex: search, $options: 'i' } },
+      { subject: { $regex: search, $options: 'i' } },
+      { category: { $regex: search, $options: 'i' } },
+    ];
   }
   if (subject) filter.subject = subject;
   if (category) filter.category = category;
@@ -81,7 +86,7 @@ export const getQuizById = asyncHandler(async (req, res, next) => {
     .populate('createdBy', 'name')
     .populate({
       path: 'questions',
-      select: 'questionText options marks difficulty order',
+      select: 'questionType questionText options marks difficulty order',
       options: { sort: { order: 1 } },
     });
 
@@ -96,8 +101,9 @@ export const getQuizById = asyncHandler(async (req, res, next) => {
   // Remove correct answers from questions for student view
   const questionsForStudent = quiz.questions.map(q => ({
     _id: q._id,
+    questionType: q.questionType || 'multiple_choice',
     questionText: q.questionText,
-    options: q.options.map(opt => ({ text: opt.text })),
+    options: (q.options || []).map(opt => ({ text: opt.text })),
     marks: q.marks,
     difficulty: q.difficulty,
     order: q.order,
@@ -122,7 +128,7 @@ export const getQuizById = asyncHandler(async (req, res, next) => {
   let canAttempt = true;
   let attemptsUsed = 0;
   if (quiz.attemptRestriction !== 'unlimited') {
-    const attempts = await QuizAttempt.countDocuments({ studentId: req.user.id, quizId: id });
+    const attempts = await QuizAttempt.countDocuments({ studentId: req.user.id, quizId: id, status: 'completed' });
     attemptsUsed = attempts;
     if (quiz.attemptRestriction === 'single' && attempts >= 1) {
       canAttempt = false;
@@ -162,42 +168,85 @@ export const startQuizAttempt = asyncHandler(async (req, res, next) => {
   // Check for existing in-progress attempt
   let attempt = await QuizAttempt.findOne({ studentId, quizId: id, status: 'in_progress' });
 
+  if (attempt) {
+    const attemptAgeSeconds = Math.max(
+      0,
+      Math.floor((Date.now() - new Date(attempt.createdAt || Date.now()).getTime()) / 1000)
+    );
+    if (quiz.duration * 60 - attemptAgeSeconds <= 0) {
+      attempt.status = 'expired';
+      if (typeof attempt.save === 'function') {
+        await attempt.save();
+      }
+      attempt = null;
+    }
+  }
+
   if (!attempt) {
     const questions = await Question.find({ quizId: id }).select('marks').lean();
-    const totalMarks = questions.reduce((sum, q) => sum + q.marks, 0);
+    if (questions.length === 0) {
+      throw new ApiError(400, 'This quiz has no questions yet');
+    }
+    const totalMarks = Math.max(
+      1,
+      questions.reduce((sum, q) => sum + (Number(q.marks) || 1), 0)
+    );
 
     attempt = await QuizAttempt.create({
       studentId,
       quizId: id,
-      selectedAnswers: questions.map(() => ({})),
+      selectedAnswers: questions.map((q) => ({ questionId: q._id })),
       totalQuestions: questions.length,
       totalMarks,
     });
   }
 
   // Return questions with options (no correct answers)
-  const questions = await Question.find({ quizId: id })
-    .select('questionText options marks difficulty order')
+  let questions = await Question.find({ quizId: id })
+    .select('questionType questionText options marks difficulty order timeLimit')
     .sort({ order: 1 })
     .lean();
 
+  if (quiz.shuffleQuestions) {
+    questions = shuffleArray(questions);
+  }
+
   const questionsForStudent = questions.map(q => ({
     _id: q._id,
+    questionType: q.questionType || 'multiple_choice',
     questionText: q.questionText,
-    options: q.options.map(opt => ({ text: opt.text })),
+    options: formatStudentOptions(q.options, Boolean(quiz.shuffleOptions)),
     marks: q.marks,
     difficulty: q.difficulty,
+    timeLimit: q.timeLimit || 30,
     order: q.order,
   }));
 
+  const attemptObj = attempt.toObject ? attempt.toObject() : { ...attempt };
+  attemptObj.quiz = {
+    _id: quiz._id,
+    title: quiz.title,
+    duration: quiz.duration,
+    subject: quiz.subject,
+    category: quiz.category,
+    passingScore: quiz.passingScore ?? 50,
+  };
+  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - new Date(attempt.createdAt || Date.now()).getTime()) / 1000));
+  const remainingSeconds = Math.max(1, quiz.duration * 60 - elapsedSeconds);
+
   res.status(200).json(
-    new ApiResponse(200, { attempt, questions: questionsForStudent }, 'Quiz attempt started')
+    new ApiResponse(200, {
+      attempt: attemptObj,
+      quiz: attemptObj.quiz,
+      remainingSeconds,
+      questions: questionsForStudent,
+    }, 'Quiz attempt started')
   );
 });
 
 export const submitQuizAttempt = asyncHandler(async (req, res, next) => {
   const { id } = req.params; // attemptId
-  const { selectedAnswers } = req.body;
+  const { selectedAnswers, timeTaken } = req.body;
   const studentId = req.user.id;
 
   const attempt = await QuizAttempt.findOne({ _id: id, studentId, status: 'in_progress' });
@@ -207,7 +256,7 @@ export const submitQuizAttempt = asyncHandler(async (req, res, next) => {
 
   // Get questions with correct answers for grading
   const questions = await Question.find({ quizId: attempt.quizId })
-    .select('_id correctAnswer marks')
+    .select('_id questionType correctAnswer correctAnswers acceptedAnswers marks')
     .lean();
   const questionsById = new Map(questions.map(question => [question._id.toString(), question]));
 
@@ -226,15 +275,14 @@ export const submitQuizAttempt = asyncHandler(async (req, res, next) => {
     if (!answer?.questionId || !questionsById.has(answer.questionId.toString())) {
       throw new ApiError(400, 'An answer references a question outside this quiz');
     }
-    answersByQuestionId.set(answer.questionId.toString(), answer.selectedOptionIndex);
+    answersByQuestionId.set(answer.questionId.toString(), answer);
   }
 
   const gradedAnswers = questions.map((question) => {
-    const selectedOptionIndex = answersByQuestionId.get(question._id.toString());
-    const isCorrect = selectedOptionIndex === question.correctAnswer;
-    const marks = isCorrect ? question.marks : 0;
+    const answerInput = answersByQuestionId.get(question._id.toString()) || {};
+    const { answered, isCorrect, marksObtained: marks } = gradeQuestionAnswer(question, answerInput);
 
-    if (selectedOptionIndex === undefined || selectedOptionIndex === null) {
+    if (!answered) {
       unanswered++;
     } else if (isCorrect) {
       correctAnswers++;
@@ -245,11 +293,17 @@ export const submitQuizAttempt = asyncHandler(async (req, res, next) => {
 
     return {
       questionId: question._id,
-      selectedOptionIndex,
+      selectedOptionIndex: answerInput.selectedOptionIndex,
+      selectedOptionIndices: answerInput.selectedOptionIndices || [],
+      textAnswer: answerInput.textAnswer || '',
       isCorrect,
       marksObtained: marks,
     };
   });
+
+  const computedTimeTaken = typeof timeTaken === 'number' && timeTaken >= 0
+    ? Math.round(timeTaken)
+    : Math.max(0, Math.floor((Date.now() - new Date(attempt.createdAt || Date.now()).getTime()) / 1000));
 
   attempt.selectedAnswers = gradedAnswers;
   attempt.correctAnswers = correctAnswers;
@@ -257,6 +311,7 @@ export const submitQuizAttempt = asyncHandler(async (req, res, next) => {
   attempt.unanswered = unanswered;
   attempt.marksObtained = marksObtained;
   attempt.percentage = attempt.totalMarks > 0 ? Math.round((marksObtained / attempt.totalMarks) * 100) : 0;
+  attempt.timeTaken = computedTimeTaken;
   attempt.status = 'completed';
   attempt.submittedAt = new Date();
 
@@ -272,10 +327,10 @@ export const getQuizResult = asyncHandler(async (req, res, next) => {
   const studentId = req.user.id;
 
   const attempt = await QuizAttempt.findOne({ _id: id, studentId })
-    .populate('quizId', 'title subject category duration totalMarks')
+    .populate('quizId', 'title subject category duration totalMarks passingScore')
     .populate({
       path: 'selectedAnswers.questionId',
-      select: 'questionText options correctAnswer marks',
+      select: 'questionType questionText options correctAnswer correctAnswers acceptedAnswers explanation marks',
     });
 
   if (!attempt) {
@@ -283,16 +338,24 @@ export const getQuizResult = asyncHandler(async (req, res, next) => {
   }
 
   // Build detailed result with question-by-question breakdown
-  const detailedAnswers = attempt.selectedAnswers.map(answer => ({
-    questionId: answer.questionId._id,
-    questionText: answer.questionId.questionText,
-    options: answer.questionId.options,
-    correctAnswerIndex: answer.questionId.correctAnswer,
-    selectedOptionIndex: answer.selectedOptionIndex,
-    isCorrect: answer.isCorrect,
-    marks: answer.questionId.marks,
-    marksObtained: answer.marksObtained,
-  }));
+  const detailedAnswers = attempt.selectedAnswers
+    .filter(answer => answer.questionId)
+    .map(answer => ({
+      questionId: answer.questionId._id,
+      questionType: answer.questionId.questionType || 'multiple_choice',
+      questionText: answer.questionId.questionText,
+      options: answer.questionId.options,
+      correctAnswerIndex: answer.questionId.correctAnswer,
+      correctAnswerIndices: answer.questionId.correctAnswers || [],
+      acceptedAnswers: answer.questionId.acceptedAnswers || [],
+      explanation: answer.questionId.explanation || '',
+      selectedOptionIndex: answer.selectedOptionIndex,
+      selectedOptionIndices: answer.selectedOptionIndices || [],
+      textAnswer: answer.textAnswer || '',
+      isCorrect: answer.isCorrect,
+      marks: answer.questionId.marks,
+      marksObtained: answer.marksObtained,
+    }));
 
   const result = {
     attemptId: attempt._id,
@@ -315,13 +378,17 @@ export const getQuizResult = asyncHandler(async (req, res, next) => {
 });
 
 export const getQuizHistory = asyncHandler(async (req, res, next) => {
-  const { page = 1, limit = 10 } = req.query;
+  const { page = 1, limit = 10, sortBy = 'submittedAt', sortOrder = 'desc' } = req.query;
   const studentId = req.user.id;
+
+  const allowedSortFields = ['submittedAt', 'percentage', 'timeTaken', 'marksObtained'];
+  const safeSortField = allowedSortFields.includes(sortBy) ? sortBy : 'submittedAt';
+  const sort = { [safeSortField]: sortOrder === 'asc' ? 1 : -1 };
 
   const options = {
     page: parseInt(page),
     limit: parseInt(limit),
-    sort: { submittedAt: -1 },
+    sort,
     populate: [
       { path: 'quizId', select: 'title subject category difficulty' },
     ],
@@ -339,9 +406,21 @@ export const getQuizHistory = asyncHandler(async (req, res, next) => {
 
 export const getPerformanceAnalytics = asyncHandler(async (req, res, next) => {
   const studentId = req.user.id;
+  const { timeRange = 'all' } = req.query;
 
-  const attempts = await QuizAttempt.find({ studentId, status: 'completed' })
-    .populate('quizId', 'subject category difficulty')
+  const query = { studentId, status: 'completed' };
+  if (timeRange !== 'all') {
+    const now = new Date();
+    const startDate = new Date(now);
+    if (timeRange === 'month') startDate.setMonth(now.getMonth() - 1);
+    else if (timeRange === 'quarter') startDate.setMonth(now.getMonth() - 3);
+    else if (timeRange === 'year') startDate.setFullYear(now.getFullYear() - 1);
+    query.submittedAt = { $gte: startDate };
+  }
+
+  const attempts = await QuizAttempt.find(query)
+    .sort({ submittedAt: 1 })
+    .populate('quizId', 'title subject category difficulty')
     .lean();
 
   if (attempts.length === 0) {
@@ -374,9 +453,9 @@ export const getPerformanceAnalytics = asyncHandler(async (req, res, next) => {
     attempts: data.attempts,
   }));
 
-  // Accuracy trend (last 10 attempts)
-  const recentAttempts = attempts.slice(-10).reverse();
-  const accuracyTrend = recentAttempts.map(a => ({
+  // Accuracy trend (chronological last 10 attempts)
+  const lastTenChronological = attempts.slice(-10);
+  const accuracyTrend = lastTenChronological.map(a => ({
     date: a.submittedAt,
     percentage: a.percentage,
     quizTitle: a.quizId?.title,
@@ -394,8 +473,8 @@ export const getPerformanceAnalytics = asyncHandler(async (req, res, next) => {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([month, count]) => ({ month, attempts: count }));
 
-  // Recent performance for chart
-  const recentPerformance = recentAttempts.map(a => ({
+  // Recent performance (newest first)
+  const recentPerformance = [...lastTenChronological].reverse().map(a => ({
     date: a.submittedAt,
     score: a.percentage,
     quiz: a.quizId?.title,

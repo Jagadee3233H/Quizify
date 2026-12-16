@@ -2,10 +2,10 @@ import { forwardRef } from 'react';
 
 const Card = forwardRef(({ children, className = '', variant = 'default', padding = 'default', hover, ...props }, ref) => {
   const variants = {
-    default: 'bg-white rounded-2xl shadow-card border border-gray-100 overflow-hidden',
-    outlined: 'bg-white rounded-2xl border-2 border-gray-200 overflow-hidden',
-    elevated: 'bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden',
-    glass: 'bg-white/80 backdrop-blur-lg rounded-2xl border border-gray-100/50 overflow-hidden',
+    default: 'bg-white dark:bg-gray-900 rounded-2xl shadow-card border border-gray-100 dark:border-gray-800 overflow-hidden',
+    outlined: 'bg-white dark:bg-gray-900 rounded-2xl border-2 border-gray-200 dark:border-gray-700 overflow-hidden',
+    elevated: 'bg-white dark:bg-gray-900 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-800 overflow-hidden',
+    glass: 'bg-white/80 dark:bg-gray-900/80 backdrop-blur-lg rounded-2xl border border-gray-100/50 dark:border-gray-800/50 overflow-hidden',
   };
 
   const paddings = {
@@ -31,7 +31,7 @@ const Card = forwardRef(({ children, className = '', variant = 'default', paddin
 Card.displayName = 'Card';
 
 export const CardHeader = forwardRef(({ children, className = '', ...props }, ref) => (
-  <div ref={ref} className={`px-6 py-4 border-b border-gray-100 bg-gray-50 ${className}`} {...props}>
+  <div ref={ref} className={`px-6 py-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 ${className}`} {...props}>
     {children}
   </div>
 ));
@@ -47,7 +47,7 @@ export const CardBody = forwardRef(({ children, className = '', ...props }, ref)
 CardBody.displayName = 'CardBody';
 
 export const CardFooter = forwardRef(({ children, className = '', ...props }, ref) => (
-  <div ref={ref} className={`px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center gap-3 ${className}`} {...props}>
+  <div ref={ref} className={`px-6 py-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 flex items-center gap-3 ${className}`} {...props}>
     {children}
   </div>
 ));

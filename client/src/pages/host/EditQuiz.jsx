@@ -60,6 +60,9 @@ export default function EditQuiz() {
       duration: 30,
       visibility: 'public',
       attemptRestriction: 'unlimited',
+      shuffleQuestions: false,
+      shuffleOptions: false,
+      passingScore: 50,
     },
   });
 
@@ -69,7 +72,10 @@ export default function EditQuiz() {
     },
   });
 
-  const { fields: questionFields, append: addQuestion, remove: removeQuestion, move: moveQuestion } = questionForm.useFieldArray('questions');
+  const { fields: questionFields, append: addQuestion, remove: removeQuestion, move: moveQuestion } = useFieldArray({
+    control: questionForm.control,
+    name: 'questions',
+  });
 
   useEffect(() => {
     fetchQuiz();
@@ -90,6 +96,9 @@ export default function EditQuiz() {
         duration: quizData.duration,
         visibility: quizData.visibility,
         attemptRestriction: quizData.attemptRestriction,
+        shuffleQuestions: Boolean(quizData.shuffleQuestions),
+        shuffleOptions: Boolean(quizData.shuffleOptions),
+        passingScore: quizData.passingScore ?? 50,
       });
 
       // Set questions
@@ -403,21 +412,57 @@ export default function EditQuiz() {
               {...quizForm.register('duration', { required: 'Duration is required', valueAsNumber: true, min: { value: 1, message: 'Min 1 minute' }, max: { value: 300, message: 'Max 300 minutes' } })}
               disabled={quiz.isPublished}
             />
-            <Select
-              label="Visibility"
-              options={visibilityOptions}
-              {...quizForm.register('visibility')}
+            <Input
+              label="Passing Score (%)"
+              type="number"
+              min="0"
+              max="100"
+              error={quizForm.formState.errors.passingScore?.message}
+              {...quizForm.register('passingScore', { valueAsNumber: true, min: { value: 0, message: 'Min 0%' }, max: { value: 100, message: 'Max 100%' } })}
               disabled={quiz.isPublished}
             />
           </div>
 
           <div className="grid sm:grid-cols-2 gap-6">
             <Select
+              label="Visibility"
+              options={visibilityOptions}
+              {...quizForm.register('visibility')}
+              disabled={quiz.isPublished}
+            />
+            <Select
               label="Attempt Restriction"
               options={attemptOptions}
               {...quizForm.register('attemptRestriction')}
               disabled={quiz.isPublished}
             />
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            <label className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 cursor-pointer hover:bg-gray-50">
+              <input
+                type="checkbox"
+                className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                {...quizForm.register('shuffleQuestions')}
+                disabled={quiz.isPublished}
+              />
+              <div>
+                <p className="font-medium text-gray-900">Randomize Question Order</p>
+                <p className="text-sm text-gray-500">Shuffle questions on each attempt</p>
+              </div>
+            </label>
+            <label className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 cursor-pointer hover:bg-gray-50">
+              <input
+                type="checkbox"
+                className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                {...quizForm.register('shuffleOptions')}
+                disabled={quiz.isPublished}
+              />
+              <div>
+                <p className="font-medium text-gray-900">Randomize Answer Options</p>
+                <p className="text-sm text-gray-500">Shuffle choices inside each question</p>
+              </div>
+            </label>
           </div>
 
           <Input

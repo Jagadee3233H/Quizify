@@ -1,16 +1,46 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Zap, Loader2, Copy, Check, Share2, Link as LinkIcon, Users, Clock, Shield } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Zap,
+  Loader2,
+  Users,
+  User,
+  Gauge,
+  GraduationCap,
+  Lock,
+  ExternalLink,
+} from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { hostApi } from '../../services/hostApi';
 import { liveApi } from '../../services/liveApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
-import Select from '../../components/ui/Select';
 import Badge from '../../components/ui/Badge';
+import Select from '../../components/ui/Select';
 import Loader from '../../components/ui/Loader';
+
+const modeOptions = [
+  {
+    value: 'instructor_paced',
+    title: 'Instructor-Paced',
+    description: 'Host controls the pace — all participants answer the same question together.',
+    icon: Gauge,
+  },
+  {
+    value: 'classic',
+    title: 'Classic (Student-Paced)',
+    description: 'Participants advance at their own speed with streaks, power-ups & live leaderboard.',
+    icon: Zap,
+  },
+  {
+    value: 'test',
+    title: 'Test Mode',
+    description: 'Formal assessment — shuffles questions & options, disables power-ups & speed bonus.',
+    icon: GraduationCap,
+  },
+];
 
 const accessPolicyOptions = [
   { value: 'unlimited', label: 'Unlimited - Anyone can join multiple times', icon: Users },
@@ -18,31 +48,50 @@ const accessPolicyOptions = [
   { value: 'double', label: 'Two Attempts - Maximum two participations per person', icon: Users },
 ];
 
+const timerOptions = [
+  { value: '', label: 'Auto (based on quiz duration)' },
+  { value: '15', label: '15 seconds per question' },
+  { value: '20', label: '20 seconds per question' },
+  { value: '30', label: '30 seconds per question' },
+  { value: '45', label: '45 seconds per question' },
+  { value: '60', label: '60 seconds per question' },
+  { value: '90', label: '90 seconds per question' },
+];
+
 const settingsOptions = [
   { key: 'showLeaderboard', label: 'Show Live Leaderboard', description: 'Display real-time rankings to all participants' },
-  { key: 'showCorrectAnswer', label: 'Show Correct Answer After Each Question', description: 'Reveal the correct answer when question ends' },
+  { key: 'showCorrectAnswer', label: 'Show Answer & Explanation', description: 'Reveal the correct answer and explanation after answering' },
   { key: 'allowLateJoin', label: 'Allow Late Join', description: 'Allow participants to join after session has started' },
-  { key: 'shuffleQuestions', label: 'Shuffle Question Order', description: 'Randomize question sequence for each session' },
-  { key: 'shuffleOptions', label: 'Shuffle Answer Options', description: 'Randomize answer option order for each question' },
+  { key: 'shuffleQuestions', label: 'Shuffle Question Order', description: 'Randomize question sequence for this live session' },
+  { key: 'shuffleOptions', label: 'Shuffle Answer Options', description: 'Randomize answer choices inside each question' },
+  { key: 'enablePowerUps', label: 'Enable Power-Ups', description: 'Let players use 2X Points, 50-50, and Time Freeze' },
+  { key: 'speedBonus', label: 'Speed Bonus Points', description: 'Reward faster correct answers with up to +50% bonus marks' },
+  { key: 'useQuestionTimers', label: 'Use Per-Question Timers', description: 'Use individual question timers instead of a fixed timer' },
+  { key: 'useNameFactory', label: 'Name Factory', description: 'Auto-generate fun classroom-safe nicknames for guests' },
 ];
 
 export default function CreateLiveSession() {
   const navigate = useNavigate();
   const [quizzes, setQuizzes] = useState([]);
+  const [recentSessions, setRecentSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
-  const [session, setSession] = useState(null);
-  const [copied, setCopied] = useState(false);
 
   const form = useForm({
     defaultValues: {
       quizId: '',
+      mode: 'instructor_paced',
+      questionTimeLimit: '',
       accessPolicy: 'unlimited',
       showLeaderboard: true,
-      showCorrectAnswer: false,
+      showCorrectAnswer: true,
       allowLateJoin: true,
       shuffleQuestions: false,
       shuffleOptions: false,
+      enablePowerUps: true,
+      speedBonus: true,
+      useQuestionTimers: false,
+      useNameFactory: false,
     },
   });
 
@@ -52,14 +101,20 @@ export default function CreateLiveSession() {
 
   const fetchQuizzes = async () => {
     try {
-      const response = await hostApi.getQuizzes({ isPublished: 'true', limit: 100 });
-      setQuizzes(response.data.data.docs);
-    } catch (error) {
+      const [quizzesRes, sessionsRes] = await Promise.all([
+        hostApi.getQuizzes({ isPublished: 'true', limit: 50 }),
+        liveApi.getHostSessions().catch(() => ({ data: { data: [] } })),
+      ]);
+      setQuizzes(quizzesRes.data.data.docs || []);
+      setRecentSessions(sessionsRes.data?.data || []);
+    } catch {
       toast.error('Failed to load quizzes');
     } finally {
       setLoading(false);
     }
   };
+
+  const selectedMode = form.watch('mode');
 
   const onSubmit = async (data) => {
     if (!data.quizId) {
@@ -68,8 +123,9 @@ export default function CreateLiveSession() {
     }
     setCreating(true);
     try {
-      const response = await liveApi.createSession({
+      const payload = {
         quizId: data.quizId,
+        mode: data.mode,
         accessPolicy: data.accessPolicy,
         settings: {
           showLeaderboard: data.showLeaderboard,
@@ -77,30 +133,23 @@ export default function CreateLiveSession() {
           allowLateJoin: data.allowLateJoin,
           shuffleQuestions: data.shuffleQuestions,
           shuffleOptions: data.shuffleOptions,
+          enablePowerUps: data.enablePowerUps,
+          speedBonus: data.speedBonus,
+          useQuestionTimers: data.useQuestionTimers,
+          useNameFactory: data.useNameFactory,
         },
-      });
-      setSession(response.data.data);
-      toast.success('Live session created successfully!');
+      };
+      if (data.questionTimeLimit) {
+        payload.questionTimeLimit = Number(data.questionTimeLimit);
+      }
+      const response = await liveApi.createSession(payload);
+      const created = response.data.data;
+      toast.success('Live session created! Opening Live Quiz Management...');
+      navigate(`/host/live/${created._id}`);
     } catch (error) {
-      toast.error('Failed to create live session');
+      toast.error(error.response?.data?.message || 'Failed to create live session');
     } finally {
       setCreating(false);
-    }
-  };
-
-  const copyLink = async () => {
-    if (session?.invitationLink) {
-      await navigator.clipboard.writeText(session.invitationLink);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
-  const copyPin = async () => {
-    if (session?.gamePin) {
-      await navigator.clipboard.writeText(session.gamePin);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     }
   };
 
@@ -117,95 +166,29 @@ export default function CreateLiveSession() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <Link to="/host/live" className="p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors">
+        <Link to="/host/dashboard" className="p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors">
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div>
-          <h1 className="text-2xl font-display font-bold text-gray-900">Create Live Session</h1>
-          <p className="text-gray-600 mt-1">Host a real-time quiz competition</p>
+          <h1 className="text-2xl font-display font-bold text-gray-900">Host Live Quiz</h1>
+          <p className="text-gray-600 mt-1">Configure game mode, timers, power-ups, and launch a real-time competition</p>
         </div>
       </div>
 
-      {session ? (
-        // Session Created View
-        <Card className="bg-gradient-to-br from-primary-600 via-primary-700 to-secondary-700 text-white">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center">
-              <Zap className="w-8 h-8" />
-            </div>
-            <div>
-              <h2 className="text-2xl font-display font-bold">Session Ready!</h2>
-              <p className="text-primary-100">Share the PIN or link with participants</p>
-            </div>
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-6 mb-6">
-            <div className="bg-white/10 backdrop-blur rounded-2xl p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-12 h-12 rounded-xl bg-primary-500 flex items-center justify-center">
-                  <LinkIcon className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-primary-100 text-sm">Game PIN</p>
-                  <p className="text-3xl font-mono font-bold tracking-widest">{session.gamePin}</p>
-                </div>
-              </div>
-              <Button variant="outline" className="w-full" onClick={copyPin} leftIcon={copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}>
-                {copied ? 'Copied!' : 'Copy PIN'}
-              </Button>
-            </div>
-
-            <div className="bg-white/10 backdrop-blur rounded-2xl p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-12 h-12 rounded-xl bg-secondary-500 flex items-center justify-center">
-                  <Share2 className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-primary-100 text-sm">Invitation Link</p>
-                  <p className="text-sm font-mono truncate">{session.invitationLink}</p>
-                </div>
-              </div>
-              <Button variant="outline" className="w-full" onClick={copyLink} leftIcon={copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}>
-                {copied ? 'Copied!' : 'Copy Link'}
-              </Button>
-            </div>
-          </div>
-
-          <div className="bg-white/10 backdrop-blur rounded-2xl p-6 mb-6">
-            <h3 className="font-semibold mb-4 flex items-center gap-2">
-              <Shield className="w-5 h-5" />
-              Access Policy: <span className="capitalize">{session.accessPolicy}</span>
-            </h3>
-            <p className="text-primary-100 text-sm">
-              {session.accessPolicy === 'unlimited' && 'Participants can join and rejoin unlimited times'}
-              {session.accessPolicy === 'single' && 'Each participant can only join once'}
-              {session.accessPolicy === 'double' && 'Each participant can join up to two times'}
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-3">
-            <Link to={`/host/live/${session._id}`}>
-              <Button size="lg" className="flex-1" leftIcon={<Zap className="w-5 h-5" />}>
-                Start Session
-              </Button>
-            </Link>
-            <Button variant="outline" onClick={() => { setSession(null); form.reset(); }} className="flex-1">
-              Create Another
-            </Button>
-          </div>
-        </Card>
-      ) : (
-        // Create Form
-        <Card>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <div>
-              <h2 className="section-title mb-4">Select Quiz</h2>
+      <Card>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <div className="grid sm:grid-cols-2 gap-6">
               <Select
-                label="Quiz"
+                label="Select Published Quiz"
                 placeholder="Choose a published quiz"
                 options={[{ value: '', label: 'Select a quiz' }, ...quizzes.map(q => ({ value: q._id, label: `${q.title} (${q.subject})` }))]}
                 error={form.formState.errors.quizId?.message}
                 {...form.register('quizId', { required: 'Please select a quiz' })}
+              />
+              <Select
+                label="Default Timer per Question"
+                options={timerOptions}
+                {...form.register('questionTimeLimit')}
               />
             </div>
 
@@ -221,26 +204,61 @@ export default function CreateLiveSession() {
                     <p className="text-sm text-gray-500">Total Marks</p>
                   </div>
                   <div>
-                    <p className="text-2xl font-bold text-gray-900">{selectedQuiz.duration}</p>
-                    <p className="text-sm text-gray-500">Minutes</p>
+                    <p className="text-2xl font-bold text-gray-900">{selectedQuiz.duration} min</p>
+                    <p className="text-sm text-gray-500">Duration</p>
                   </div>
                   <div>
-                    <p className="text-2xl font-bold text-gray-900">{selectedQuiz.difficulty}</p>
+                    <p className="text-2xl font-bold text-gray-900 capitalize">{selectedQuiz.difficulty}</p>
                     <p className="text-sm text-gray-500">Difficulty</p>
                   </div>
                 </div>
               </div>
             )}
 
+            {/* Live Mode Selector */}
+            <div className="border-t border-gray-100 pt-6">
+              <h2 className="section-title mb-4">Live Game Mode</h2>
+              <div className="grid md:grid-cols-3 gap-4">
+                {modeOptions.map((mode) => {
+                  const active = selectedMode === mode.value;
+                  return (
+                    <button
+                      type="button"
+                      key={mode.value}
+                      onClick={() => form.setValue('mode', mode.value)}
+                      className={`text-left p-4 rounded-xl border-2 transition-all ${
+                        active ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 mb-2">
+                        <mode.icon className={`w-5 h-5 ${active ? 'text-primary-600' : 'text-gray-400'}`} />
+                        <span className="font-semibold text-gray-900">{mode.title}</span>
+                      </div>
+                      <p className="text-xs text-gray-600">{mode.description}</p>
+                    </button>
+                  );
+                })}
+              </div>
+              {selectedMode === 'test' && (
+                <div className="mt-3 flex items-center gap-2 p-3 rounded-xl bg-warning-50 border border-warning-200 text-xs text-warning-800">
+                  <Lock className="w-4 h-4 flex-shrink-0" />
+                  <span>Test Mode automatically locks shuffle on, disables power-ups &amp; speed bonus, and hides live scores until the session ends.</span>
+                </div>
+              )}
+            </div>
+
             <div className="border-t border-gray-100 pt-6">
               <h2 className="section-title mb-4">Access Policy</h2>
               <div className="space-y-3">
                 {accessPolicyOptions.map((option) => (
-                  <label key={option.value} className={`flex items-center gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                    form.watch('accessPolicy') === option.value
-                      ? 'border-primary-500 bg-primary-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}>
+                  <label
+                    key={option.value}
+                    className={`flex items-center gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                      form.watch('accessPolicy') === option.value
+                        ? 'border-primary-500 bg-primary-50'
+                        : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
                     <input
                       type="radio"
                       checked={form.watch('accessPolicy') === option.value}
@@ -258,42 +276,72 @@ export default function CreateLiveSession() {
             </div>
 
             <div className="border-t border-gray-100 pt-6">
-              <h2 className="section-title mb-4">Session Settings</h2>
-              <div className="space-y-3">
-                {settingsOptions.map((setting) => (
-                  <label key={setting.key} className="flex items-center justify-between p-4 rounded-xl border border-gray-200 hover:bg-gray-50 transition-colors">
-                    <div>
-                      <p className="font-medium text-gray-900">{setting.label}</p>
-                      <p className="text-sm text-gray-500">{setting.description}</p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={form.watch(setting.key)}
-                      onChange={(e) => form.setValue(setting.key, e.target.checked)}
-                      className="w-5 h-5 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                    />
-                  </label>
-                ))}
+              <h2 className="section-title mb-4">Gamification &amp; Session Controls</h2>
+              <div className="grid md:grid-cols-2 gap-3">
+                {settingsOptions.map((setting) => {
+                  const lockedByTest =
+                    selectedMode === 'test' &&
+                    ['showLeaderboard', 'showCorrectAnswer', 'shuffleQuestions', 'shuffleOptions', 'enablePowerUps', 'speedBonus'].includes(setting.key);
+                  return (
+                    <label
+                      key={setting.key}
+                      className={`flex items-center justify-between gap-3 p-4 rounded-xl border border-gray-200 hover:bg-gray-50 transition-colors ${lockedByTest ? 'opacity-60' : ''}`}
+                    >
+                      <div>
+                        <p className="font-medium text-gray-900">{setting.label}</p>
+                        <p className="text-xs text-gray-500">{setting.description}</p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        disabled={lockedByTest}
+                        checked={form.watch(setting.key)}
+                        onChange={(e) => form.setValue(setting.key, e.target.checked)}
+                        className="w-5 h-5 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                      />
+                    </label>
+                  );
+                })}
               </div>
             </div>
 
             <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
               <Button type="submit" loading={creating} leftIcon={creating ? <Loader2 className="w-4 h-4" /> : <Zap className="w-4 h-4" />} size="lg">
-                Create Live Session
+                Create &amp; Manage Live Session
               </Button>
             </div>
           </form>
         </Card>
-      )}
 
-      <Link to="/host/live" className="text-center block mt-6">
-        <Button variant="ghost" leftIcon={<ArrowLeft className="w-4 h-4" />}>
-          Back to Live Quiz Dashboard
-        </Button>
-      </Link>
+      {recentSessions.length > 0 && (
+        <Card>
+          <h2 className="section-title mb-4">Your Live Sessions</h2>
+          <div className="space-y-3">
+            {recentSessions.map((s) => (
+              <div key={s._id} className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-gray-50 border border-gray-100">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="font-medium text-gray-900">{s.quizId?.title || 'Live Quiz'}</p>
+                    <Badge variant={s.status === 'active' ? 'success' : s.status === 'waiting' ? 'warning' : 'gray'}>
+                      {s.status?.toUpperCase()}
+                    </Badge>
+                    <span className="font-mono text-xs px-2 py-0.5 rounded bg-primary-50 text-primary-700">
+                      Join Code: {s.gamePin}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {s.participantCount || 0} participants • Mode: {(s.mode || 'instructor_paced').replace('_', ' ')}
+                  </p>
+                </div>
+                <Link to={`/host/live/${s._id}`}>
+                  <Button size="sm" variant="outline" rightIcon={<ExternalLink className="w-3.5 h-3.5" />}>
+                    Live Quiz Management
+                  </Button>
+                </Link>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
-
-import { Link } from 'react-router-dom';
-import { User } from 'lucide-react';

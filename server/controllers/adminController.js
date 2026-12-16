@@ -61,6 +61,17 @@ export const getDashboard = asyncHandler(async (req, res, next) => {
     .populate('hostId', 'name')
     .lean();
 
+  const userGrowth = await User.aggregate([
+    {
+      $group: {
+        _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
+        count: { $sum: 1 },
+      },
+    },
+    { $sort: { _id: 1 } },
+    { $limit: 12 },
+  ]);
+
   res.status(200).json(
     new ApiResponse(200, {
       totalStudents,
@@ -75,6 +86,7 @@ export const getDashboard = asyncHandler(async (req, res, next) => {
       averageScore: avgScore,
       totalLiveSessions,
       activeLiveSessions,
+      userGrowth,
       recentUsers,
       recentQuizzes,
       recentLiveSessions,
@@ -93,7 +105,9 @@ export const getUsers = asyncHandler(async (req, res, next) => {
     ];
   }
   if (role) filter.role = role;
-  if (isActive !== undefined) filter.isActive = isActive === 'true';
+  if (isActive !== undefined && isActive !== '') {
+    filter.isActive = isActive === true || isActive === 'true';
+  }
 
   const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 };
 
@@ -121,7 +135,9 @@ export const getHosts = asyncHandler(async (req, res, next) => {
       { email: { $regex: search, $options: 'i' } },
     ];
   }
-  if (isActive !== undefined) filter.isActive = isActive === 'true';
+  if (isActive !== undefined && isActive !== '') {
+    filter.isActive = isActive === true || isActive === 'true';
+  }
 
   const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 };
 
@@ -227,6 +243,37 @@ export const deleteHost = asyncHandler(async (req, res, next) => {
 
   res.status(200).json(
     new ApiResponse(200, null, 'Host and associated data deleted successfully')
+  );
+});
+
+export const updateUser = asyncHandler(async (req, res, next) => {
+  const { id } = req.params;
+  const { name, email, isActive, role } = req.body;
+
+  const user = await User.findById(id);
+  if (!user) {
+    throw new ApiError(404, 'User not found');
+  }
+
+  if (email && email !== user.email) {
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      throw new ApiError(400, 'Email already in use');
+    }
+    user.email = email;
+  }
+
+  if (name) user.name = name;
+  if (isActive !== undefined) user.isActive = isActive;
+  if (role && ['student', 'host', 'admin'].includes(role)) user.role = role;
+
+  await user.save({ validateBeforeSave: false });
+
+  const userData = user.toObject();
+  delete userData.password;
+
+  res.status(200).json(
+    new ApiResponse(200, userData, 'User updated successfully')
   );
 });
 
@@ -395,10 +442,17 @@ export const getStatistics = asyncHandler(async (req, res, next) => {
 });
 
 export const getLiveSessions = asyncHandler(async (req, res, next) => {
-  const { page = 1, limit = 20, status, sortBy = 'createdAt', sortOrder = 'desc' } = req.query;
+  const { page = 1, limit = 20, status, search, sortBy = 'createdAt', sortOrder = 'desc' } = req.query;
 
   const filter = {};
   if (status) filter.status = status;
+  if (search) {
+    const matchingQuizzes = await Quiz.find({ title: { $regex: search, $options: 'i' } }).distinct('_id');
+    filter.$or = [
+      { gamePin: { $regex: search, $options: 'i' } },
+      { quizId: { $in: matchingQuizzes } },
+    ];
+  }
 
   const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 };
 
@@ -407,7 +461,7 @@ export const getLiveSessions = asyncHandler(async (req, res, next) => {
     limit: parseInt(limit),
     sort,
     populate: [
-      { path: 'quizId', select: 'title subject' },
+      { path: 'quizId', select: 'title subject category difficulty totalMarks duration questions' },
       { path: 'hostId', select: 'name email' },
     ],
   };
@@ -431,5 +485,47 @@ export const getLiveSessions = asyncHandler(async (req, res, next) => {
 
   res.status(200).json(
     new ApiResponse(200, sessions, 'Live sessions fetched successfully')
+  );
+});
+
+export const deleteLiveSession = asyncHandler(async (req, res, next) => {
+  const { id } = req.params;
+
+  const session = await LiveSession.findByIdAndDelete(id);
+  if (!session) {
+    throw new ApiError(404, 'Live session not found');
+  }
+
+  await LiveParticipant.deleteMany({ sessionId: id });
+
+  res.status(200).json(
+    new ApiResponse(200, null, 'Live session deleted successfully')
+  );
+});
+
+export const getQuizzes = asyncHandler(async (req, res, next) => {
+  const { page = 1, limit = 20, search, isPublished, sortBy = 'createdAt', sortOrder = 'desc' } = req.query;
+
+  const filter = {};
+  if (search) {
+    filter.$or = [
+      { title: { $regex: search, $options: 'i' } },
+      { subject: { $regex: search, $options: 'i' } },
+    ];
+  }
+  if (isPublished !== undefined && isPublished !== '') {
+    filter.isPublished = isPublished === true || isPublished === 'true';
+  }
+
+  const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 };
+  const quizzes = await Quiz.paginate(filter, {
+    page: parseInt(page),
+    limit: parseInt(limit),
+    sort,
+    populate: [{ path: 'createdBy', select: 'name email' }],
+  });
+
+  res.status(200).json(
+    new ApiResponse(200, quizzes, 'Quizzes fetched successfully')
   );
 });

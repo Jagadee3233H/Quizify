@@ -33,6 +33,7 @@ import HostProfile from './pages/host/HostProfile';
 import CreateLiveSession from './pages/live/CreateLiveSession';
 import JoinLiveSession from './pages/live/JoinLiveSession';
 import LiveWaitingRoom from './pages/live/LiveWaitingRoom';
+import LiveQuizManagement from './pages/live/LiveQuizManagement';
 import LiveQuizInterface from './pages/live/LiveQuizInterface';
 import LiveResult from './pages/live/LiveResult';
 
@@ -43,22 +44,23 @@ import PlatformStatistics from './pages/admin/PlatformStatistics';
 import UserManagement from './pages/admin/UserManagement';
 import LiveSessionsManagement from './pages/admin/LiveSessionsManagement';
 
-// Landing
+// Landing & Home
 import Landing from './pages/Landing';
+import Home from './pages/Home';
 
 function AppRoutes() {
   const { user, loading } = useAuth();
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
         <div className="flex flex-col items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center">
             <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
             </svg>
           </div>
-          <p className="text-gray-600">Loading...</p>
+          <p className="text-gray-600 dark:text-gray-300">Loading...</p>
         </div>
       </div>
     );
@@ -68,6 +70,14 @@ function AppRoutes() {
     <Routes>
       {/* Public Routes */}
       <Route path="/" element={<Landing />} />
+      <Route
+        path="/home"
+        element={
+          <ProtectedRoute allowedRoles={roleGuards.all}>
+            <Home />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Auth Layout Routes */}
       <Route element={<AuthLayout />}>
@@ -78,6 +88,7 @@ function AppRoutes() {
       </Route>
 
       {/* Live Quiz - Public Join */}
+      <Route path="/live/join" element={<JoinLiveSession />} />
       <Route path="/live/join/:pin" element={<JoinLiveSession />} />
       <Route path="/live/waiting/:sessionId" element={<LiveWaitingRoom />} />
       <Route path="/live/quiz/:sessionId" element={<LiveQuizInterface />} />
@@ -116,7 +127,8 @@ function AppRoutes() {
         <Route path="host/quizzes/:id/questions" element={<ManageQuestions />} />
         <Route path="host/quizzes/:id/performance" element={<QuizPerformance />} />
         <Route path="host/live" element={<CreateLiveSession />} />
-        <Route path="host/live/:sessionId" element={<LiveWaitingRoom />} />
+        <Route path="host/live/:sessionId" element={<LiveQuizManagement />} />
+        <Route path="host/live/manage/:sessionId" element={<LiveQuizManagement />} />
         <Route path="host/profile" element={<HostProfile />} />
       </Route>
 
@@ -135,7 +147,8 @@ function AppRoutes() {
         <Route path="admin/live-sessions" element={<LiveSessionsManagement />} />
       </Route>
 
-      {/* 404 */}
+      {/* 404 / Unauthorized */}
+      <Route path="/unauthorized" element={<Navigate to="/" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

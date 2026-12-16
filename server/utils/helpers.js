@@ -99,3 +99,77 @@ export const pick = (obj, keys) => {
   });
   return result;
 };
+
+export const shuffleArray = (items) => {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+};
+
+export const generateFunGuestName = () => {
+  const adjectives = ['Cosmic', 'Swift', 'Bright', 'Clever', 'Mighty', 'Golden', 'Solar', 'Turbo', 'Neon', 'Crystal'];
+  const nouns = ['Panda', 'Falcon', 'Tiger', 'Otter', 'Phoenix', 'Dolphin', 'Lynx', 'Fox', 'Owl', 'Comet'];
+  const adj = adjectives[Math.floor(Math.random() * adjectives.length)];
+  const noun = nouns[Math.floor(Math.random() * nouns.length)];
+  const num = Math.floor(10 + Math.random() * 90);
+  return `${adj} ${noun} ${num}`;
+};
+
+export const gradeQuestionAnswer = (question, answerInput = {}) => {
+  const type = question.questionType || 'multiple_choice';
+
+  if (type === 'fill_blank') {
+    const text = (answerInput.textAnswer || '').toString().trim().toLowerCase();
+    const accepted = (question.acceptedAnswers || [])
+      .map(a => a.toString().trim().toLowerCase())
+      .filter(Boolean);
+    const answered = text.length > 0;
+    const isCorrect = answered && accepted.includes(text);
+    return {
+      answered,
+      isCorrect,
+      marksObtained: isCorrect ? (question.marks || 1) : 0,
+    };
+  }
+
+  if (type === 'multi_select') {
+    const rawIndices = Array.isArray(answerInput.selectedOptionIndices)
+      ? answerInput.selectedOptionIndices
+      : [];
+    const selected = [...new Set(rawIndices.filter(n => Number.isInteger(n)))].sort((a, b) => a - b);
+    const expectedRaw = question.correctAnswers?.length
+      ? question.correctAnswers
+      : [question.correctAnswer ?? 0];
+    const expected = [...new Set(expectedRaw)].sort((a, b) => a - b);
+    const answered = selected.length > 0;
+    const isCorrect =
+      answered &&
+      selected.length === expected.length &&
+      selected.every((val, idx) => val === expected[idx]);
+    return {
+      answered,
+      isCorrect,
+      marksObtained: isCorrect ? (question.marks || 1) : 0,
+    };
+  }
+
+  const selectedIdx = answerInput.selectedOptionIndex ?? answerInput.optionIndex;
+  const answered = selectedIdx !== undefined && selectedIdx !== null;
+  const isCorrect = answered && selectedIdx === question.correctAnswer;
+  return {
+    answered,
+    isCorrect,
+    marksObtained: isCorrect ? (question.marks || 1) : 0,
+  };
+};
+
+export const formatStudentOptions = (options = [], shuffleOptions = false) => {
+  const indexed = (Array.isArray(options) ? options : []).map((opt, idx) => ({
+    text: typeof opt === 'string' ? opt : (opt?.text ?? opt?.label ?? ''),
+    optionIndex: idx,
+  }));
+  return shuffleOptions ? shuffleArray(indexed) : indexed;
+};

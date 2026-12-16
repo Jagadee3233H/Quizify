@@ -41,16 +41,16 @@ app.use(cors({
   origin: (origin, cb) => {
     // Allow requests with no origin (like mobile apps or curl requests)
     if (!origin) return cb(null, true);
-    // Allow localhost with any port 5173-5179 (Vite dev server dynamic ports)
-    if (/^http:\/\/localhost(:\d{4})?$/.test(origin)) {
+    // Allow localhost or 127.0.0.1 with any port 5173-5179 (Vite dev server dynamic ports)
+    if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d{4})?$/.test(origin)) {
       const match = origin.match(/:(\d+)$/);
       const port = match ? parseInt(match[1]) : undefined;
       if (!isNaN(port) && port >= 5173 && port <= 5179) {
         return cb(null, true);
       }
     }
-    // Allow localhost without explicit port
-    if (/^http:\/\/localhost(:)?$/.test(origin)) {
+    // Allow localhost or 127.0.0.1 without explicit port
+    if (/^http:\/\/(localhost|127\.0\.0\.1)(:)?$/.test(origin)) {
       return cb(null, true);
     }
     // Fallback to the configured CLIENT_URL
@@ -75,7 +75,8 @@ if (config.nodeEnv === 'development') {
 // Rate limiting
 const limiter = rateLimit({
   windowMs: config.rateLimitWindowMs,
-  max: config.rateLimitMax,
+  max: config.nodeEnv === 'development' ? Math.max(config.rateLimitMax, 3000) : config.rateLimitMax,
+  skip: (req) => req.method === 'GET' && req.path.startsWith('/live/'),
   message: {
     success: false,
     message: 'Too many requests from this IP, please try again later.',

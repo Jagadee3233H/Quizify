@@ -46,8 +46,8 @@ const Chart = forwardRef(
     const CustomTooltip = ({ active, payload, label }) => {
       if (active && payload && payload.length) {
         return (
-          <div className="bg-white rounded-lg shadow-lg border border-gray-100 p-3 min-w-[150px]">
-            <p className="font-medium text-gray-900 mb-2">{label}</p>
+          <div className="bg-white dark:bg-gray-900 rounded-lg shadow-lg border border-gray-100 dark:border-gray-800 p-3 min-w-[150px]">
+            <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">{label}</p>
             {payload.map((entry, index) => (
               <p key={index} className="text-sm flex items-center gap-2" style={{ color: entry.color }}>
                 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />

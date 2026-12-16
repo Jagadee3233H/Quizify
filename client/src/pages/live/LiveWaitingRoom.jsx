@@ -1,75 +1,118 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Zap, Users, Loader2, Copy, Check, Share2, Link as LinkIcon, Play, Clock, Settings, X } from 'lucide-react';
+import { Users, Clock, BookOpen, HelpCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { liveApi } from '../../services/liveApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
-import Button from '../../components/ui/Button';
-import Badge from '../../components/ui/Badge';
 import Avatar from '../../components/ui/Avatar';
 import Loader from '../../components/ui/Loader';
-import { getTimeAgo } from '../../utils/helpers';
 
 export default function LiveWaitingRoom() {
   const { sessionId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { socket, connected, joinSession, startSession, on, off } = useSocket();
+  const { socket, connected, joinSession, on } = useSocket();
   const [session, setSession] = useState(null);
   const [participants, setParticipants] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [starting, setStarting] = useState(false);
-  const [isHost, setIsHost] = useState(false);
-  const [myParticipantId, setMyParticipantId] = useState(null);
+  const [myDisplayName, setMyDisplayName] = useState(() => localStorage.getItem('guestName') || user?.name || 'Participant');
+  const [myParticipantId, setMyParticipantId] = useState(
+    () => localStorage.getItem(`liveParticipant_${sessionId}`) || localStorage.getItem('myParticipantId')
+  );
 
-  useEffect(() => {
-    fetchSession();
-  }, [sessionId]);
-
-  const fetchSession = async () => {
+  const fetchSession = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await liveApi.getSession(sessionId);
-      setSession(response.data.data);
-      setIsHost(response.data.data.host._id === user?.id);
-    } catch (error) {
+      const response = await liveApi.getSessionById(sessionId);
+      const sessionData = response.data.data;
+      setSession(sessionData);
+      const currentUserId = user?._id || user?.id;
+      const isPlayerTab = sessionStorage.getItem(`livePlayerMode_${sessionId}`) === 'guest';
+      const hostFlag = Boolean(!isPlayerTab && currentUserId && (sessionData.host?._id === currentUserId || user?.role === 'admin'));
+      if (hostFlag) {
+        navigate(`/host/live/${sessionId}`, { replace: true });
+        return;
+      }
+      if (sessionData.status === 'active') {
+        navigate(`/live/quiz/${sessionId}`);
+      } else if (sessionData.status === 'ended' || sessionData.status === 'completed') {
+        navigate(`/live/result/${sessionId}`);
+      }
+    } catch {
       toast.error('Session not found');
-      navigate('/dashboard');
+      navigate('/live/join');
     } finally {
       setLoading(false);
     }
-  };
+  }, [sessionId, user, navigate]);
+
+  useEffect(() => {
+    fetchSession();
+  }, [fetchSession]);
+
+  const fetchParticipants = useCallback(async () => {
+    if (!sessionId) return;
+    try {
+      const response = await liveApi.getParticipants(sessionId);
+      const list = response.data.data || [];
+      setParticipants(list);
+      const currentUserId = user?._id || user?.id;
+      const storedPid = localStorage.getItem(`liveParticipant_${sessionId}`) || localStorage.getItem('myParticipantId');
+      const me = list.find(
+        (p) =>
+          p._id === storedPid ||
+          (currentUserId && p.userId?._id === currentUserId) ||
+          (localStorage.getItem('guestName') && p.guestName === localStorage.getItem('guestName'))
+      );
+      if (me) {
+        setMyParticipantId(me._id);
+        setMyDisplayName(me.displayName || localStorage.getItem('guestName') || user?.name || 'Participant');
+        localStorage.setItem('myParticipantId', me._id);
+        localStorage.setItem(`liveParticipant_${sessionId}`, me._id);
+      } else {
+        setMyParticipantId(null);
+      }
+    } catch {
+      // Silently ignore
+    }
+  }, [sessionId, user]);
 
   useEffect(() => {
     if (!socket || !session) return;
 
-    // Join the session room
     joinSession(session._id, myParticipantId);
 
-    // Listen for events
-    const unsubParticipantJoined = on('participant-joined', (data) => {
+    const unsubParticipantJoined = on('participant-joined', () => {
       fetchParticipants();
     });
 
-    const unsubParticipantLeft = on('participant-left', (data) => {
+    const unsubParticipantLeft = on('participant-left', () => {
       fetchParticipants();
     });
 
-    const unsubSessionStarted = on('session-started', (data) => {
+    const unsubSessionStarted = on('session-started', () => {
       navigate(`/live/quiz/${sessionId}`);
     });
 
-    const unsubSessionEnded = on('session-ended', (data) => {
+    const unsubSessionEnded = on('session-ended', () => {
       navigate(`/live/result/${sessionId}`);
+    });
+
+    const unsubParticipantRemoved = on('participant-removed', (data) => {
+      if (data?.participantId && data.participantId === myParticipantId) {
+        toast.error('You were removed from this session by the host');
+        navigate('/live/join');
+      } else {
+        fetchParticipants();
+      }
     });
 
     const unsubError = on('error', (data) => {
       toast.error(data.message);
     });
 
-    // Fetch initial participants
     fetchParticipants();
 
     return () => {
@@ -77,57 +120,36 @@ export default function LiveWaitingRoom() {
       unsubParticipantLeft();
       unsubSessionStarted();
       unsubSessionEnded();
+      unsubParticipantRemoved();
       unsubError();
     };
-  }, [socket, session, sessionId, myParticipantId]);
+  }, [socket, connected, session, sessionId, myParticipantId, joinSession, on, fetchParticipants, navigate]);
 
-  const fetchParticipants = async () => {
-    if (!session) return;
-    try {
-      const response = await liveApi.getParticipants(session._id);
-      setParticipants(response.data.data);
-      // Find my participant
-      const me = response.data.data.find(p => p.userId?._id === user?.id || p.guestName === localStorage.getItem('guestName'));
-      if (me) setMyParticipantId(me._id);
-    } catch (error) {
-      // Silently fail
-    }
-  };
-
-  const handleStartSession = async () => {
-    if (participants.length === 0) {
-      toast.error('Cannot start without participants');
-      return;
-    }
-    setStarting(true);
-    try {
-      await liveApi.startSession(sessionId);
-      startSession(sessionId);
-      navigate(`/live/quiz/${sessionId}`);
-    } catch (error) {
-      // Error handled by socket
-    } finally {
-      setStarting(false);
-    }
-  };
-
-  const copyLink = async () => {
-    if (session?.invitationLink) {
-      await navigator.clipboard.writeText(session.invitationLink);
-      toast.success('Link copied!');
-    }
-  };
-
-  const copyPin = async () => {
-    if (session?.gamePin) {
-      await navigator.clipboard.writeText(session.gamePin);
-      toast.success('PIN copied!');
-    }
-  };
+  // Fallback polling while waiting so participants still transition if a socket event was missed
+  const sessionStatus = session?.status;
+  useEffect(() => {
+    if (sessionStatus !== 'waiting') return;
+    const poll = setInterval(async () => {
+      try {
+        const res = await liveApi.getSessionById(sessionId);
+        const latest = res.data.data;
+        if (latest.status === 'active') {
+          navigate(`/live/quiz/${sessionId}`);
+        } else if (latest.status === 'ended' || latest.status === 'completed') {
+          navigate(`/live/result/${sessionId}`);
+        } else if (!connected) {
+          fetchParticipants();
+        }
+      } catch {
+        // Ignore transient poll errors
+      }
+    }, 3500);
+    return () => clearInterval(poll);
+  }, [sessionStatus, sessionId, connected, fetchParticipants, navigate]);
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
         <Loader size="lg" />
       </div>
     );
@@ -135,193 +157,53 @@ export default function LiveWaitingRoom() {
 
   if (!session) return null;
 
-  const statusColors = {
-    waiting: 'warning',
-    active: 'success',
-    paused: 'secondary',
-    completed: 'primary',
-    ended: 'gray',
-  };
-
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="flex items-center gap-4 mb-6">
-          <Link to="/host/live" className="p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors">
-            <X className="w-5 h-5" />
-          </Link>
-          <div className="flex-1">
-            <div className="flex items-center gap-3 mb-1">
-              <h1 className="text-2xl font-display font-bold text-gray-900">{session.quiz?.title}</h1>
-              <Badge variant={statusColors[session.status] || 'gray'}>
-                {session.status.toUpperCase()}
-              </Badge>
-            </div>
-            <p className="text-gray-600">{session.quiz?.subject} • {session.quiz?.duration} min • {session.quiz?.totalMarks} marks</p>
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center px-4 py-12">
+      <Card className="w-full max-w-lg text-center space-y-6">
+        {/* 1. Participant Name */}
+        <div className="flex flex-col items-center gap-2">
+          <Avatar name={myDisplayName} size="lg" />
+          <div>
+            <p className="text-xs uppercase tracking-wider text-gray-500">Your Name</p>
+            <p className="text-xl font-bold text-gray-900">{myDisplayName}</p>
           </div>
         </div>
 
-        {/* Session Info Cards */}
-        <div className="grid md:grid-cols-4 gap-4 mb-6">
-          <Card>
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center">
-                <LinkIcon className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Game PIN</p>
-                <p className="text-2xl font-mono font-bold text-gray-900 tracking-widest">{session.gamePin}</p>
-              </div>
+        {/* 2. Published Quiz Name, Question Count & Duration */}
+        <div className="p-5 rounded-2xl bg-gray-50 border border-gray-100 space-y-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-primary-600 mb-1">
+              <BookOpen className="w-4 h-4" />
+              Published Quiz
             </div>
-            <Button variant="ghost" size="sm" className="mt-2" onClick={copyPin} leftIcon={<Copy className="w-4 h-4" />}>
-              Copy
-            </Button>
-          </Card>
+            <h1 className="text-2xl font-display font-bold text-gray-900">{session.quiz?.title}</h1>
+          </div>
 
-          <Card>
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-secondary-100 text-secondary-600 flex items-center justify-center">
-                <Share2 className="w-6 h-6" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm text-gray-500">Invitation Link</p>
-                <p className="text-sm font-mono truncate text-gray-900">{session.invitationLink}</p>
-              </div>
+          <div className="grid grid-cols-3 gap-3 pt-2 border-t border-gray-200/70">
+            <div className="p-3 rounded-xl bg-white">
+              <HelpCircle className="w-4 h-4 text-primary-500 mx-auto mb-1" />
+              <p className="text-lg font-bold text-gray-900">{session.quiz?.questionCount || 0}</p>
+              <p className="text-xs text-gray-500">Questions</p>
             </div>
-            <Button variant="ghost" size="sm" className="mt-2" onClick={copyLink} leftIcon={<Copy className="w-4 h-4" />}>
-              Copy
-            </Button>
-          </Card>
-
-          <Card>
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-success-100 text-success-600 flex items-center justify-center">
-                <Users className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Participants</p>
-                <p className="text-2xl font-bold text-gray-900">{participants.length}</p>
-              </div>
+            <div className="p-3 rounded-xl bg-white">
+              <Clock className="w-4 h-4 text-secondary-500 mx-auto mb-1" />
+              <p className="text-lg font-bold text-gray-900">{session.quiz?.duration || 0} min</p>
+              <p className="text-xs text-gray-500">Duration</p>
             </div>
-          </Card>
-
-          <Card>
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-warning-100 text-warning-600 flex items-center justify-center">
-                <Clock className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Time Limit/Q</p>
-                <p className="text-2xl font-bold text-gray-900">{session.questionTimeLimit}s</p>
-              </div>
+            {/* 3. How Many Are Attempting */}
+            <div className="p-3 rounded-xl bg-white">
+              <Users className="w-4 h-4 text-success-500 mx-auto mb-1" />
+              <p className="text-lg font-bold text-gray-900">{Math.max(participants.length, myParticipantId ? 1 : 0)}</p>
+              <p className="text-xs text-gray-500">Attempting</p>
             </div>
-          </Card>
+          </div>
         </div>
 
-        {/* Participants List */}
-        <Card>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="section-title">Waiting Room ({participants.length})</h2>
-            {isHost && session.status === 'waiting' && (
-              <Button size="lg" onClick={handleStartSession} loading={starting} leftIcon={<Play className="w-4 h-4" />}>
-                Start Session
-              </Button>
-            )}
-          </div>
-
-          {participants.length === 0 ? (
-            <div className="empty-state py-12">
-              <Users className="empty-state-icon" />
-              <h3 className="empty-state-title">No participants yet</h3>
-              <p className="empty-state-description">Share the PIN or link to invite participants</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {participants.map((participant) => (
-                <div key={participant._id} className="flex items-center gap-4 p-3 rounded-xl hover:bg-gray-50 transition-colors">
-                  <Avatar
-                    name={participant.displayName}
-                    size="md"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-gray-900 truncate">{participant.displayName}</p>
-                    <p className="text-sm text-gray-500 flex items-center gap-2">
-                      {participant.isGuest ? (
-                        <>
-                          <span className="w-2 h-2 rounded-full bg-gray-400" />
-                          Guest
-                        </>
-                      ) : (
-                        <>
-                          <span className="w-2 h-2 rounded-full bg-success-500" />
-                          Registered
-                        </>
-                      )}
-                      <span className="text-gray-300">•</span>
-                      <span>{participant.isConnected ? 'Connected' : 'Disconnected'}</span>
-                    </p>
-                  </div>
-                  {participant.isConnected && (
-                    <span className="w-2 h-2 rounded-full bg-success-500" title="Online" />
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Access Policy Info */}
-          <div className="mt-6 p-4 bg-gray-50 rounded-xl">
-            <h3 className="font-medium text-gray-900 mb-2 flex items-center gap-2">
-              <Shield className="w-4 h-4" />
-              Access Policy: <span className="capitalize">{session.accessPolicy}</span>
-            </h3>
-            <p className="text-sm text-gray-600">
-              {session.accessPolicy === 'unlimited' && 'Participants can join and rejoin unlimited times during the session.'}
-              {session.accessPolicy === 'single' && 'Each participant can only join once. Rejoining is not allowed.'}
-              {session.accessPolicy === 'double' && 'Each participant can join up to two times during the session.'}
-            </p>
-          </div>
-        </Card>
-
-        {/* Session Settings */}
-        <Card className="mt-6">
-          <h2 className="section-title mb-4">Session Settings</h2>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-gray-50">
-              <Settings className="w-5 h-5 text-gray-400" />
-              <div>
-                <p className="font-medium text-gray-900">Show Leaderboard</p>
-                <p className="text-sm text-gray-500">{session.settings?.showLeaderboard ? 'Enabled' : 'Disabled'}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-gray-50">
-              <Settings className="w-5 h-5 text-gray-400" />
-              <div>
-                <p className="font-medium text-gray-900">Show Correct Answer</p>
-                <p className="text-sm text-gray-500">{session.settings?.showCorrectAnswer ? 'Enabled' : 'Disabled'}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-gray-50">
-              <Settings className="w-5 h-5 text-gray-400" />
-              <div>
-                <p className="font-medium text-gray-900">Allow Late Join</p>
-                <p className="text-sm text-gray-500">{session.settings?.allowLateJoin ? 'Enabled' : 'Disabled'}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-gray-50">
-              <Settings className="w-5 h-5 text-gray-400" />
-              <div>
-                <p className="font-medium text-gray-900">Shuffle Questions</p>
-                <p className="text-sm text-gray-500">{session.settings?.shuffleQuestions ? 'Enabled' : 'Disabled'}</p>
-              </div>
-            </div>
-          </div>
-        </Card>
-      </div>
+        <div className="flex items-center justify-center gap-3 text-sm text-gray-500 pt-1">
+          <Loader size="sm" />
+          <span>Waiting for host to start the quiz...</span>
+        </div>
+      </Card>
     </div>
   );
 }
-
-import { Link } from 'react-router-dom';
-import { Shield } from 'lucide-react';

@@ -8,6 +8,7 @@ import {
   deleteQuiz,
   publishQuiz,
   addQuestion,
+  bulkAddQuestions,
   updateQuestion,
   deleteQuestion,
   reorderQuestions,
@@ -37,6 +38,7 @@ router.post('/quizzes/:id/publish', publishQuiz);
 
 // Question management
 router.post('/quizzes/:id/questions', validate(questionSchema), addQuestion);
+router.post('/quizzes/:id/questions/bulk', bulkAddQuestions);
 router.put('/questions/:id', validate(updateQuestionSchema), updateQuestion);
 router.delete('/questions/:id', deleteQuestion);
 router.put('/quizzes/:id/questions/reorder', validate(reorderQuestionsSchema), reorderQuestions);

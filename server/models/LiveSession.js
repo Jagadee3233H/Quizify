@@ -8,7 +8,7 @@ const liveSessionSettingsSchema = new mongoose.Schema({
   },
   showCorrectAnswer: {
     type: Boolean,
-    default: false,
+    default: true,
   },
   allowLateJoin: {
     type: Boolean,
@@ -19,6 +19,22 @@ const liveSessionSettingsSchema = new mongoose.Schema({
     default: false,
   },
   shuffleOptions: {
+    type: Boolean,
+    default: false,
+  },
+  enablePowerUps: {
+    type: Boolean,
+    default: true,
+  },
+  speedBonus: {
+    type: Boolean,
+    default: true,
+  },
+  useNameFactory: {
+    type: Boolean,
+    default: false,
+  },
+  useQuestionTimers: {
     type: Boolean,
     default: false,
   },
@@ -52,6 +68,11 @@ const liveSessionSchema = new mongoose.Schema({
     enum: ['unlimited', 'single', 'double'],
     default: 'unlimited',
   },
+  mode: {
+    type: String,
+    enum: ['instructor_paced', 'classic', 'test'],
+    default: 'instructor_paced',
+  },
   status: {
     type: String,
     enum: ['waiting', 'active', 'paused', 'completed', 'ended'],
@@ -68,6 +89,10 @@ const liveSessionSchema = new mongoose.Schema({
     type: Number,
     default: 30,
   },
+  questionOrder: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Question',
+  }],
   startedAt: {
     type: Date,
   },

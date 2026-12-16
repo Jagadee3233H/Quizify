@@ -2,7 +2,7 @@ import { Fragment, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
-const Modal = ({ isOpen, onClose, title, children, size = 'md', showClose = true, className = '' }) => {
+const Modal = ({ isOpen, onClose, title, children, size = 'md', showClose = true, className = '', overlayClassName = '' }) => {
   const sizes = {
     sm: 'max-w-md',
     md: 'max-w-lg',
@@ -34,7 +34,7 @@ const Modal = ({ isOpen, onClose, title, children, size = 'md', showClose = true
 
   const modalContent = (
     <Fragment>
-      <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby={title ? 'modal-title' : undefined}>
+      <div className={`modal-overlay ${overlayClassName}`} onClick={onClose} role="dialog" aria-modal="true" aria-labelledby={title ? 'modal-title' : undefined}>
         <div className={`modal ${sizes[size]} ${className}`} onClick={(e) => e.stopPropagation()}>
           {(title || showClose) && (
             <div className="modal-header">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Calendar, TrendingUp, Target, Award, Download } from 'lucide-react';
 import { studentApi } from '../../services/studentApi';
 import toast from '../../components/ui/Toast';
@@ -16,18 +17,30 @@ export default function PerformanceAnalytics() {
 
   useEffect(() => {
     fetchAnalytics();
-  }, []);
+  }, [timeRange]);
 
   const fetchAnalytics = async () => {
     setLoading(true);
     try {
-      const response = await studentApi.getPerformanceAnalytics();
+      const response = await studentApi.getPerformanceAnalytics({ timeRange });
       setAnalytics(response.data.data);
     } catch (error) {
       toast.error('Failed to load analytics');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleExportReport = () => {
+    if (!analytics) return;
+    const blob = new Blob([JSON.stringify(analytics, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `quizify-analytics-${timeRange}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('Performance report exported!');
   };
 
   if (loading) {
@@ -55,9 +68,9 @@ export default function PerformanceAnalytics() {
           <TrendingUp className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-gray-900 mb-2">No performance data yet</h3>
           <p className="text-gray-500 mb-6">Complete some quizzes to see your analytics</p>
-          <a href="/explore">
+          <Link to="/explore">
             <Button leftIcon={<Target className="w-4 h-4" />}>Explore Quizzes</Button>
-          </a>
+          </Link>
         </Card>
       </div>
     );
@@ -84,7 +97,7 @@ export default function PerformanceAnalytics() {
             <option value="quarter">Last Quarter</option>
             <option value="year">Last Year</option>
           </select>
-          <Button variant="outline" leftIcon={<Download className="w-4 h-4" />}>
+          <Button variant="outline" onClick={handleExportReport} leftIcon={<Download className="w-4 h-4" />}>
             Export Report
           </Button>
         </div>

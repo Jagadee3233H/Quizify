@@ -1,22 +1,24 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Users, Loader2, AlertCircle, CheckCircle, Lock } from 'lucide-react';
+import { Users, Loader2, AlertCircle, Lock, Hash, BookOpen, Clock, HelpCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { liveApi } from '../../services/liveApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import Badge from '../../components/ui/Badge';
+import Modal from '../../components/ui/Modal';
 import Loader from '../../components/ui/Loader';
 
 export default function JoinLiveSession() {
   const { pin } = useParams();
   const navigate = useNavigate();
   const [session, setSession] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(pin));
   const [joining, setJoining] = useState(false);
-  const [showNameInput, setShowNameInput] = useState(false);
+  const [pinLookup, setPinLookup] = useState(pin || '');
+  const [nameModalOpen, setNameModalOpen] = useState(false);
+  const [nameError, setNameError] = useState('');
 
   const form = useForm({
     defaultValues: {
@@ -29,29 +31,82 @@ export default function JoinLiveSession() {
     if (pin) {
       fetchSession(pin);
       form.setValue('pin', pin);
+      setPinLookup(pin);
+    } else {
+      setSession(null);
+      setNameModalOpen(false);
+      setLoading(false);
     }
-  }, [pin]);
+  }, [pin, form]);
 
   const fetchSession = async (gamePin) => {
     setLoading(true);
     try {
       const response = await liveApi.getSession(gamePin);
-      setSession(response.data.data);
+      const data = response.data.data;
+      setSession(data);
+      form.setValue('pin', gamePin);
+      form.setValue('guestName', '');
+      setNameError('');
+      if (data.status !== 'ended' && data.status !== 'completed') {
+        setNameModalOpen(true);
+      }
     } catch (error) {
-      toast.error('Invalid or expired game PIN');
-      navigate('/live/join');
+      toast.error(error.response?.data?.message || 'Invalid or expired Join Code');
+      setSession(null);
+      setNameModalOpen(false);
     } finally {
       setLoading(false);
     }
   };
 
+  const handlePinLookup = (e) => {
+    e.preventDefault();
+    const cleaned = pinLookup.trim();
+    if (!/^\d{6}$/.test(cleaned)) {
+      toast.error('Please enter a valid 6-digit Join Code');
+      return;
+    }
+    navigate(`/live/join/${cleaned}`);
+  };
+
   const onSubmit = async (data) => {
     setJoining(true);
+    setNameError('');
     try {
-      const response = await liveApi.joinSession(data);
-      navigate(`/live/waiting/${response.data.data._id}`);
+      const trimmedName = (data.guestName || '').trim();
+      const payload = {
+        pin: session?.gamePin || data.pin,
+        asGuest: true,
+        guestName: trimmedName,
+      };
+
+      const response = await liveApi.joinSession(payload);
+      const joinedData = response.data.data;
+
+      if (joinedData?.participant?.id) {
+        localStorage.setItem('myParticipantId', joinedData.participant.id);
+        localStorage.setItem(`liveParticipant_${joinedData._id}`, joinedData.participant.id);
+      }
+      sessionStorage.setItem(`livePlayerMode_${joinedData._id}`, 'guest');
+      if (joinedData?.participant?.displayName) {
+        localStorage.setItem('guestName', joinedData.participant.displayName);
+      }
+      if (joinedData?.participant?.powerUps) {
+        localStorage.setItem('myPowerUps', JSON.stringify(joinedData.participant.powerUps));
+      }
+
+      setNameModalOpen(false);
+      toast.success('Joined waiting hall!');
+      if (joinedData.status === 'active') {
+        navigate(`/live/quiz/${joinedData._id}`);
+      } else {
+        navigate(`/live/waiting/${joinedData._id}`);
+      }
     } catch (error) {
-      // Error handled by toast
+      const msg = error.response?.data?.message || 'Failed to join live session';
+      setNameError(msg);
+      toast.error(msg);
     } finally {
       setJoining(false);
     }
@@ -59,120 +114,132 @@ export default function JoinLiveSession() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
         <Loader size="lg" />
       </div>
     );
   }
 
-  if (!session) {
+  if (!pin || !session) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-        <Card className="w-full max-w-md text-center">
-          <AlertCircle className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">Session Not Found</h2>
-          <p className="text-gray-600 mb-6">The game PIN you entered is invalid or the session has ended.</p>
-          <Link to="/live/join">
-            <Button leftIcon={<ArrowLeft className="w-4 h-4" />}>Enter Different PIN</Button>
-          </Link>
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 px-4">
+        <Card className="w-full max-w-md">
+          <div className="text-center mb-6">
+            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-primary-100 flex items-center justify-center">
+              {pin ? <AlertCircle className="w-8 h-8 text-error-600" /> : <Hash className="w-8 h-8 text-primary-600" />}
+            </div>
+            <h2 className="text-2xl font-display font-bold text-gray-900">
+              {pin ? 'Session Not Found' : 'Join Live Quiz'}
+            </h2>
+            <p className="text-gray-600 mt-1">
+              {pin
+                ? 'The Join Code you entered is invalid or the session has ended.'
+                : 'Enter the 6-digit Join Code shared by your host'}
+            </p>
+          </div>
+
+          <form onSubmit={handlePinLookup} className="space-y-4">
+            <Input
+              label="6-Digit Join Code"
+              placeholder="e.g. 123456"
+              value={pinLookup}
+              onChange={(e) => setPinLookup(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              maxLength={6}
+            />
+            <Button type="submit" className="w-full" size="lg">
+              Continue
+            </Button>
+          </form>
         </Card>
       </div>
     );
   }
 
-  if (session.status === 'ended') {
+  if (session.status === 'ended' || session.status === 'completed') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 px-4">
         <Card className="w-full max-w-md text-center">
           <Lock className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <h2 className="text-xl font-semibold text-gray-900 mb-2">Session Ended</h2>
-          <p className="text-gray-600 mb-6">This live quiz session has already ended.</p>
+          <p className="text-gray-600">This live quiz session has already ended.</p>
         </Card>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md">
-        {/* Session Info Card */}
-        <Card className="mb-6">
-          <div className="text-center mb-6">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-primary-100 flex items-center justify-center">
-              <Users className="w-8 h-8 text-primary-600" />
-            </div>
-            <h1 className="text-2xl font-display font-bold text-gray-900">{session.quiz?.title}</h1>
-            <p className="text-gray-600 mt-1">{session.quiz?.subject} • {session.quiz?.duration} min</p>
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center px-4 py-12">
+      <Card className="w-full max-w-md text-center space-y-5">
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-primary-100 flex items-center justify-center">
+          <BookOpen className="w-7 h-7 text-primary-600" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-display font-bold text-gray-900">{session.quiz?.title}</h1>
+          <p className="text-sm text-gray-500 mt-1 font-mono">Join Code: {session.gamePin}</p>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="p-3 bg-gray-50 rounded-xl">
+            <HelpCircle className="w-4 h-4 text-primary-500 mx-auto mb-1" />
+            <p className="text-xl font-bold text-gray-900">{session.quiz?.questionCount || 0}</p>
+            <p className="text-xs text-gray-500">Questions</p>
+          </div>
+          <div className="p-3 bg-gray-50 rounded-xl">
+            <Clock className="w-4 h-4 text-secondary-500 mx-auto mb-1" />
+            <p className="text-xl font-bold text-gray-900">{session.quiz?.duration || 0} min</p>
+            <p className="text-xs text-gray-500">Duration</p>
+          </div>
+          <div className="p-3 bg-gray-50 rounded-xl">
+            <Users className="w-4 h-4 text-success-500 mx-auto mb-1" />
+            <p className="text-xl font-bold text-gray-900">{session.participantCount || 0}</p>
+            <p className="text-xs text-gray-500">Attempting</p>
+          </div>
+        </div>
+        <Button className="w-full" size="lg" onClick={() => setNameModalOpen(true)}>
+          Enter Name to Join
+        </Button>
+      </Card>
+
+      <Modal
+        isOpen={nameModalOpen}
+        onClose={() => {}}
+        showClose={false}
+        title="Enter Your Name"
+        size="sm"
+      >
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100 text-center space-y-1">
+            <p className="font-semibold text-gray-900">{session.quiz?.title}</p>
+            <p className="text-xs text-gray-500">
+              {session.quiz?.questionCount || 0} Questions • {session.quiz?.duration || 0} min • {session.participantCount || 0} Attempting
+            </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-4 mb-6">
-            <div className="text-center p-3 bg-gray-50 rounded-xl">
-              <p className="text-2xl font-bold text-gray-900">{session.quiz?.questionCount || session.questions?.length || 0}</p>
-              <p className="text-sm text-gray-500">Questions</p>
-            </div>
-            <div className="text-center p-3 bg-gray-50 rounded-xl">
-              <p className="text-2xl font-bold text-gray-900">{session.quiz?.totalMarks || 0}</p>
-              <p className="text-sm text-gray-500">Marks</p>
-            </div>
-            <div className="text-center p-3 bg-gray-50 rounded-xl">
-              <p className="text-2xl font-bold text-gray-900">{session.participantCount}</p>
-              <p className="text-sm text-gray-500">Waiting</p>
-            </div>
-          </div>
+          <Input
+            label="Your Name"
+            placeholder="Enter your name manually"
+            autoFocus
+            error={nameError || form.formState.errors.guestName?.message}
+            {...form.register('guestName', {
+              required: 'Please enter your name',
+              minLength: { value: 2, message: 'Name must be at least 2 characters' },
+              maxLength: { value: 50, message: 'Name cannot exceed 50 characters' },
+              onChange: () => setNameError(''),
+            })}
+            autoComplete="off"
+            disabled={joining}
+          />
 
-          <div className="flex items-center gap-2 text-sm text-gray-500 mb-4">
-            <Badge variant="outline">{session.host?.name}</Badge>
-            <span>•</span>
-            <Badge variant={session.status === 'waiting' ? 'warning' : 'success'}>{session.status}</Badge>
-          </div>
-        </Card>
-
-        {/* Join Form */}
-        <Card>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-            <Input
-              label="Game PIN"
-              value={session.gamePin}
-              readOnly
-              className="bg-gray-50"
-            />
-
-            <div>
-              <label className="label">Your Name</label>
-              <div className="relative">
-                <Input
-                  placeholder="Enter your name"
-                  error={form.formState.errors.guestName?.message}
-                  {...form.register('guestName', {
-                    required: 'Name is required',
-                    minLength: { value: 2, message: 'Name must be at least 2 characters' },
-                    maxLength: { value: 50, message: 'Name cannot exceed 50 characters' },
-                  })}
-                  autoComplete="name"
-                  disabled={joining}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 p-3 bg-gray-50 rounded-xl text-sm text-gray-600">
-              <CheckCircle className="w-4 h-4 text-success-500 flex-shrink-0" />
-              <span>By joining, you agree to participate in this live quiz session.</span>
-            </div>
-
-            <Button type="submit" className="w-full" size="lg" loading={joining} leftIcon={joining ? <Loader2 className="w-4 h-4" /> : <Users className="w-4 h-4" />}>
-              Join Session
-            </Button>
-          </form>
-
-          <div className="mt-4 text-center">
-            <Link to="/" className="link text-sm">
-              Back to Home
-            </Link>
-          </div>
-        </Card>
-      </div>
+          <Button
+            type="submit"
+            className="w-full"
+            size="lg"
+            loading={joining}
+            leftIcon={joining ? <Loader2 className="w-4 h-4" /> : <Users className="w-4 h-4" />}
+          >
+            Join Waiting Hall
+          </Button>
+        </form>
+      </Modal>
     </div>
   );
 }
-
-import { Link } from 'react-router-dom';
