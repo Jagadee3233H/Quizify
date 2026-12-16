@@ -372,10 +372,16 @@ export const getQuizPerformance = asyncHandler(async (req, res, next) => {
   const attempts = await QuizAttempt.paginate({ quizId: id, status: 'completed' }, options);
 
   // Calculate quiz statistics
-  const allAttempts = await QuizAttempt.find({ quizId: id, status: 'completed' }).lean();
+  const [allAttempts, questionCount] = await Promise.all([
+    QuizAttempt.find({ quizId: id, status: 'completed' }).lean(),
+    Question.countDocuments({ quizId: id }),
+  ]);
   const avgScore = allAttempts.length > 0
     ? Math.round(allAttempts.reduce((sum, a) => sum + a.percentage, 0) / allAttempts.length)
     : 0;
+  const totalParticipants = new Set(
+    allAttempts.filter(a => a.studentId).map(a => a.studentId.toString())
+  ).size;
 
   const passThreshold = quiz.passingScore ?? 50;
   const stats = {
@@ -385,8 +391,11 @@ export const getQuizPerformance = asyncHandler(async (req, res, next) => {
       subject: quiz.subject,
       category: quiz.category,
       totalMarks: quiz.totalMarks,
+      questionCount,
       passingScore: passThreshold,
     },
+    totalQuestions: questionCount,
+    totalParticipants,
     totalAttempts: allAttempts.length,
     averageScore: avgScore,
     passRate: allAttempts.length > 0

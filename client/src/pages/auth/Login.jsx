@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -9,12 +9,16 @@ import Input from '../../components/ui/Input';
 import toast from '../../components/ui/Toast';
 
 export default function Login() {
-  const { login, error: authError } = useAuth();
+  const { login, error: authError, clearError } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [localError, setLocalError] = useState(null);
+
+  useEffect(() => {
+    clearError?.();
+  }, [clearError]);
 
   const from = location.state?.from?.pathname || null;
 
@@ -28,7 +32,10 @@ export default function Login() {
     setIsLoading(true);
     setLocalError(null);
     try {
-      const authData = await login(data);
+      const authData = await login({
+        ...data,
+        email: (data.email || '').trim().toLowerCase(),
+      });
       toast.success('Welcome back!');
       const targetRoute = getRedirectAfterLogin(authData?.user?.role, from);
       navigate(targetRoute, { replace: true });
@@ -62,6 +69,7 @@ export default function Login() {
           placeholder="you@example.com"
           error={errors.email?.message}
           {...register('email', {
+            setValueAs: (v) => (typeof v === 'string' ? v.trim() : v),
             required: 'Email is required',
             pattern: {
               value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
@@ -157,6 +165,17 @@ export default function Login() {
             GitHub
           </button>
         </div>
+      </div>
+
+      <div className="mt-6 pt-4 border-t border-gray-100 dark:border-gray-800 text-center text-xs text-gray-500 dark:text-gray-400">
+        Administrator?{' '}
+        <Link to="/admin/login" className="link font-medium">
+          Admin Sign In
+        </Link>
+        {' • '}
+        <Link to="/admin/register" className="link font-medium">
+          Register Admin
+        </Link>
       </div>
     </div>
   );

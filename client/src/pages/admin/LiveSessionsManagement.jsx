@@ -12,7 +12,7 @@ import Pagination from '../../components/ui/Pagination';
 import Table from '../../components/ui/Table';
 import Modal from '../../components/ui/Modal';
 import Loader from '../../components/ui/Loader';
-import { getTimeAgo, formatTime } from '../../utils/helpers';
+import { getTimeAgo, formatTime, formatDisplayName } from '../../utils/helpers';
 
 const statusConfig = {
   waiting: { label: 'Waiting', variant: 'warning', icon: Clock },
@@ -222,7 +222,7 @@ export default function LiveSessionsManagement() {
                         <div className="text-sm text-gray-500">{session.quizId?.subject}</div>
                       </Table.Cell>
                       <Table.Cell>
-                        <div className="text-gray-900">{session.hostId?.name || 'Unknown'}</div>
+                        <div className="text-gray-900">{formatDisplayName(session.hostId?.name, 'Unknown')}</div>
                         <div className="text-sm text-gray-500">{session.hostId?.email}</div>
                       </Table.Cell>
                       <Table.Cell align="center">
@@ -405,7 +405,7 @@ export default function LiveSessionsManagement() {
                 <dl className="space-y-2 text-sm">
                   <div className="flex justify-between">
                     <dt className="text-gray-500">Host</dt>
-                    <dd className="text-gray-900">{selectedSession.hostId?.name || 'N/A'}</dd>
+                    <dd className="text-gray-900">{formatDisplayName(selectedSession.hostId?.name, 'N/A')}</dd>
                   </div>
                   <div className="flex justify-between">
                     <dt className="text-gray-500">Status</dt>

@@ -10,6 +10,7 @@ import Input from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
 import Modal from '../../components/ui/Modal';
 import Badge from '../../components/ui/Badge';
+import { validateQuizSubject } from '../../utils/helpers';
 
 const difficulties = [
   { value: 'easy', label: 'Easy' },
@@ -129,7 +130,10 @@ export default function EditQuiz() {
     }
     setSaving(true);
     try {
-      await hostApi.updateQuiz(id, data);
+      await hostApi.updateQuiz(id, {
+        ...data,
+        subject: (data.subject || '').trim(),
+      });
       toast.success('Quiz updated successfully!');
       fetchQuiz();
     } catch (error) {
@@ -378,11 +382,14 @@ export default function EditQuiz() {
               placeholder="Enter quiz title..."
               disabled={quiz.isPublished}
             />
-            <Select
+            <Input
               label="Subject"
-              options={[{ value: '', label: 'Select Subject' }, ...categories.map(c => ({ value: c.value, label: c.label }))]}
               error={quizForm.formState.errors.subject?.message}
-              {...quizForm.register('subject', { required: 'Subject is required' })}
+              {...quizForm.register('subject', {
+                required: 'Subject is required',
+                validate: validateQuizSubject,
+              })}
+              placeholder="Enter subject..."
               disabled={quiz.isPublished}
             />
           </div>

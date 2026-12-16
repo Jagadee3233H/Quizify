@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import mongoosePaginate from 'mongoose-paginate-v2';
+import { formatDisplayName } from '../utils/helpers.js';
 
 const participantAnswerSchema = new mongoose.Schema({
   questionIndex: {
@@ -138,7 +139,14 @@ liveParticipantSchema.virtual('user', {
 
 // Get display name
 liveParticipantSchema.virtual('displayName').get(function () {
-  return this.guestName || (this.user ? this.user.name : 'Anonymous');
+  return formatDisplayName(this.guestName || this.user?.name, 'Anonymous');
+});
+
+liveParticipantSchema.pre('save', function (next) {
+  if (this.isModified('guestName') && this.guestName) {
+    this.guestName = formatDisplayName(this.guestName);
+  }
+  next();
 });
 
 // Check if participant is a guest

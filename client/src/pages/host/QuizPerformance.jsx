@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ArrowLeft, Download, Filter, ChevronDown, Award, Users, TrendingUp, Clock } from 'lucide-react';
+import { ArrowLeft, Download, Filter, ChevronDown, Award, Users, TrendingUp, Clock, FileQuestion } from 'lucide-react';
 import { hostApi } from '../../services/hostApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
@@ -10,7 +10,7 @@ import Table from '../../components/ui/Table'
 import Pagination from '../../components/ui/Pagination'
 import Chart from '../../components/ui/Chart'
 import { Loader } from '../../components/ui/Loader'
-import { formatTime, getTimeAgo } from '../../utils/helpers'
+import { formatTime, getTimeAgo, formatDisplayName } from '../../utils/helpers'
 
 const sortOptions = [
   { value: 'submittedAt,desc', label: 'Newest First' },
@@ -74,7 +74,7 @@ export default function QuizPerformance() {
     }
     const headers = ['Student Name', 'Student Email', 'Marks Obtained', 'Total Marks', 'Percentage', 'Correct', 'Total Questions', 'Time Taken (s)', 'Submitted At']
     const rows = performance.attempts.map(a => [
-      `"${(a.studentId?.name || 'Unknown').replace(/"/g, '""')}"`,
+      `"${formatDisplayName(a.studentId?.name, 'Unknown').replace(/"/g, '""')}"`,
       `"${(a.studentId?.email || '').replace(/"/g, '""')}"`,
       a.marksObtained,
       a.totalMarks,
@@ -135,7 +135,20 @@ export default function QuizPerformance() {
       </div>
 
       {/* Summary Stats */}
-      <div className="grid sm:grid-cols-4 gap-4">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <Card>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-500">Total Questions</p>
+              <p className="text-3xl font-bold text-gray-900 mt-1">
+                {performance.totalQuestions ?? quiz?.questionCount ?? 0}
+              </p>
+            </div>
+            <div className="w-12 h-12 rounded-xl bg-warning-100 text-warning-600 flex items-center justify-center">
+              <FileQuestion className="w-6 h-6" />
+            </div>
+          </div>
+        </Card>
         <Card>
           <div className="flex items-center justify-between">
             <div>
@@ -172,9 +185,9 @@ export default function QuizPerformance() {
         <Card>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500">Unique Students</p>
+              <p className="text-sm font-medium text-gray-500">Participants</p>
               <p className="text-3xl font-bold text-gray-900 mt-1">
-                {new Set(attempts.filter(a => a.studentId?._id).map(a => a.studentId._id)).size}
+                {performance.totalParticipants ?? new Set(attempts.filter(a => a.studentId?._id).map(a => a.studentId._id)).size}
               </p>
             </div>
             <div className="w-12 h-12 rounded-xl bg-secondary-100 text-secondary-600 flex items-center justify-center">
@@ -269,7 +282,7 @@ export default function QuizPerformance() {
                   <Table.Row key={attempt._id}>
                     <Table.Cell>
                       <div>
-                        <p className="font-medium text-gray-900">{attempt.studentId?.name}</p>
+                        <p className="font-medium text-gray-900">{formatDisplayName(attempt.studentId?.name, 'Unknown')}</p>
                         <p className="text-sm text-gray-500">{attempt.studentId?.email}</p>
                       </div>
                     </Table.Cell>

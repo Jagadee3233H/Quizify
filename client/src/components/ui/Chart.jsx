@@ -45,12 +45,13 @@ const Chart = forwardRef(
 
     const CustomTooltip = ({ active, payload, label }) => {
       if (active && payload && payload.length) {
+        const heading = label || payload[0]?.name || payload[0]?.payload?.[xKey] || '';
         return (
           <div className="bg-white dark:bg-gray-900 rounded-lg shadow-lg border border-gray-100 dark:border-gray-800 p-3 min-w-[150px]">
-            <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">{label}</p>
+            {heading && <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">{heading}</p>}
             {payload.map((entry, index) => (
-              <p key={index} className="text-sm flex items-center gap-2" style={{ color: entry.color }}>
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
+              <p key={index} className="text-sm flex items-center gap-2" style={{ color: entry.color || entry.payload?.fill }}>
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color || entry.payload?.fill }} />
                 {entry.name}: {tooltipFormatter ? tooltipFormatter(entry.value, entry.name) : entry.value}
               </p>
             ))}
@@ -58,6 +59,27 @@ const Chart = forwardRef(
         );
       }
       return null;
+    };
+
+    const renderPieSliceLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
+      if (!percent || percent < 0.06) return null;
+      const RADIAN = Math.PI / 180;
+      const radius = innerRadius + (outerRadius - innerRadius) * 0.55;
+      const x = cx + radius * Math.cos(-midAngle * RADIAN);
+      const y = cy + radius * Math.sin(-midAngle * RADIAN);
+      return (
+        <text
+          x={x}
+          y={y}
+          fill="#ffffff"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={11}
+          fontWeight={600}
+        >
+          {`${Math.round(percent * 100)}%`}
+        </text>
+      );
     };
 
     const commonProps = {
@@ -148,17 +170,17 @@ const Chart = forwardRef(
 
       case 'pie':
         chartContent = (
-          <PieChart ref={containerRef} className={className} width={width} height={height}>
+          <PieChart ref={containerRef} className={className} width={width} height={height} margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
             <Pie
               data={data}
               cx="50%"
-              cy="50%"
-              innerRadius={60}
-              outerRadius={100}
+              cy="43%"
+              innerRadius={46}
+              outerRadius={80}
               paddingAngle={2}
               dataKey={yKeys[0]}
               nameKey={xKey}
-              label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+              label={renderPieSliceLabel}
               labelLine={false}
             >
               {data.map((_, index) => (
@@ -166,7 +188,15 @@ const Chart = forwardRef(
               ))}
             </Pie>
             {showTooltip && <Tooltip content={<CustomTooltip />} />}
-            {showLegend && <Legend layout="vertical" position={legendPosition} />}
+            {showLegend && (
+              <Legend
+                layout="horizontal"
+                verticalAlign="bottom"
+                align="center"
+                iconType="square"
+                wrapperStyle={{ paddingTop: '10px', fontSize: '12px', lineHeight: '18px' }}
+              />
+            )}
           </PieChart>
         );
         break;

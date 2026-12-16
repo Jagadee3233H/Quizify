@@ -11,6 +11,7 @@ import Input from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
 import QuestionBuilderCard, { buildQuestionPayload, validateQuestionDraft } from '../../components/quiz/QuestionBuilderCard';
 import BulkImportModal from '../../components/quiz/BulkImportModal';
+import { validateQuizSubject } from '../../utils/helpers';
 
 const difficulties = [
   { value: 'easy', label: 'Easy' },
@@ -88,6 +89,7 @@ export default function CreateQuiz() {
     try {
       const response = await hostApi.createQuiz({
         ...data,
+        subject: (data.subject || '').trim(),
         passingScore: Number(data.passingScore ?? 50),
       });
       setQuizId(response.data.data._id);
@@ -209,11 +211,14 @@ export default function CreateQuiz() {
                 })}
                 placeholder="Enter quiz title..."
               />
-              <Select
+              <Input
                 label="Subject"
-                options={[{ value: '', label: 'Select Subject' }, ...categories]}
                 error={quizForm.formState.errors.subject?.message}
-                {...quizForm.register('subject', { required: 'Subject is required' })}
+                {...quizForm.register('subject', {
+                  required: 'Subject is required',
+                  validate: validateQuizSubject,
+                })}
+                placeholder="Enter subject (e.g., Data Structures, Physics)..."
               />
             </div>
 

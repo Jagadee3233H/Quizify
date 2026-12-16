@@ -16,4 +16,5 @@ export const config = {
   defaultAdminEmail: process.env.DEFAULT_ADMIN_EMAIL || 'admin@quizify.com',
   defaultAdminPassword: process.env.DEFAULT_ADMIN_PASSWORD || 'AdminQuizify@2026',
   defaultAdminName: process.env.DEFAULT_ADMIN_NAME || 'Platform Administrator',
+  adminRegisterKey: process.env.ADMIN_REGISTER_KEY || 'QuizifyAdmin@2026',
 };

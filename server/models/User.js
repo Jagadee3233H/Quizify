@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import mongoosePaginate from 'mongoose-paginate-v2';
+import { formatDisplayName } from '../utils/helpers.js';
 
 const userSchema = new mongoose.Schema({
   name: {
@@ -74,8 +75,11 @@ userSchema.virtual('liveParticipants', {
   foreignField: 'userId',
 });
 
-// Hash password before saving
+// Capitalize user name and hash password before saving
 userSchema.pre('save', async function (next) {
+  if (this.isModified('name') && this.name) {
+    this.name = formatDisplayName(this.name);
+  }
   if (!this.isModified('password')) return next();
 
   const salt = await bcrypt.genSalt(12);

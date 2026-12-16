@@ -18,6 +18,7 @@ import Input from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
 import Pagination from '../../components/ui/Pagination';
 import { Loader } from '../../components/ui/Loader';
+import { formatDisplayName } from '../../utils/helpers';
 
 const difficulties = [
   { value: '', label: 'All Difficulties' },
@@ -246,7 +247,7 @@ export default function ExploreQuizzes() {
                   </div>
 
                   <div className="flex items-center justify-between pt-3 border-t border-gray-100">
-                    <span className="text-sm text-gray-500">By {quiz.createdBy?.name || 'Unknown'}</span>
+                    <span className="text-sm text-gray-500">By {formatDisplayName(quiz.createdBy?.name, 'Unknown')}</span>
                     <span className="text-primary-600 font-medium text-sm">Start Quiz</span>
                   </div>
                 </Card>

@@ -87,17 +87,25 @@ const limiter = rateLimit({
 
 app.use('/api/', limiter);
 
-// Stricter rate limiting for auth endpoints
+// Rate limit only credential-submission endpoints so /me, /refresh, and /logout never lock users out
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // 10 requests per window
+  max: config.nodeEnv === 'development' ? 100 : 20,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
   message: {
     success: false,
-    message: 'Too many authentication attempts, please try again later.',
+    message: 'Too many failed authentication attempts, please try again later.',
   },
 });
 
-app.use('/api/auth/', authLimiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/admin/login', authLimiter);
+app.use('/api/auth/admin/register', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
 
 // Body parsing middleware
 app.use(express.json({ limit: '10mb' }));

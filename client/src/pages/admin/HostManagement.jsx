@@ -11,7 +11,7 @@ import Pagination from '../../components/ui/Pagination';
 import Table from '../../components/ui/Table';
 import Modal from '../../components/ui/Modal';
 import Loader from '../../components/ui/Loader';
-import { getTimeAgo } from '../../utils/helpers';
+import { getTimeAgo, formatDisplayName } from '../../utils/helpers';
 
 export default function HostManagement() {
   const [hosts, setHosts] = useState([]);
@@ -79,7 +79,7 @@ export default function HostManagement() {
       setCreateForm({ name: '', email: '', password: '' });
       fetchHosts();
     } catch (error) {
-      // Error handled by toast
+      toast.error(error.response?.data?.errors?.[0]?.message || error.response?.data?.message || 'Failed to create host');
     } finally {
       setCreating(false);
     }
@@ -89,12 +89,20 @@ export default function HostManagement() {
     e.preventDefault();
     setUpdating(true);
     try {
-      await adminApi.updateHost(editingHost._id, editForm);
+      const payload = {
+        name: editForm.name,
+        email: editForm.email,
+        isActive: editForm.isActive,
+      };
+      if (editForm.password?.trim()) {
+        payload.password = editForm.password.trim();
+      }
+      await adminApi.updateHost(editingHost._id, payload);
       toast.success('Host updated successfully!');
       setEditModalOpen(false);
       fetchHosts();
     } catch (error) {
-      // Error handled by toast
+      toast.error(error.response?.data?.errors?.[0]?.message || error.response?.data?.message || 'Failed to update host');
     } finally {
       setUpdating(false);
     }
@@ -244,7 +252,7 @@ export default function HostManagement() {
                         <div className="w-10 h-10 rounded-full bg-secondary-100 text-secondary-600 flex items-center justify-center font-medium">
                           {host.name?.charAt(0)?.toUpperCase()}
                         </div>
-                        <p className="font-medium text-gray-900">{host.name}</p>
+                        <p className="font-medium text-gray-900">{formatDisplayName(host.name)}</p>
                       </div>
                     </Table.Cell>
                     <Table.Cell>

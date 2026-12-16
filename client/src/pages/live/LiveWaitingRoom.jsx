@@ -8,6 +8,7 @@ import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
 import Avatar from '../../components/ui/Avatar';
 import Loader from '../../components/ui/Loader';
+import { formatDisplayName } from '../../utils/helpers';
 
 export default function LiveWaitingRoom() {
   const { sessionId } = useParams();
@@ -17,7 +18,9 @@ export default function LiveWaitingRoom() {
   const [session, setSession] = useState(null);
   const [participants, setParticipants] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [myDisplayName, setMyDisplayName] = useState(() => localStorage.getItem('guestName') || user?.name || 'Participant');
+  const [myDisplayName, setMyDisplayName] = useState(
+    () => formatDisplayName(localStorage.getItem('guestName') || user?.name, 'Participant')
+  );
   const [myParticipantId, setMyParticipantId] = useState(
     () => localStorage.getItem(`liveParticipant_${sessionId}`) || localStorage.getItem('myParticipantId')
   );
@@ -96,7 +99,10 @@ export default function LiveWaitingRoom() {
       navigate(`/live/quiz/${sessionId}`);
     });
 
-    const unsubSessionEnded = on('session-ended', () => {
+    const unsubSessionEnded = on('session-ended', (data) => {
+      if (data?.message) {
+        toast.info(data.message);
+      }
       navigate(`/live/result/${sessionId}`);
     });
 
@@ -162,10 +168,10 @@ export default function LiveWaitingRoom() {
       <Card className="w-full max-w-lg text-center space-y-6">
         {/* 1. Participant Name */}
         <div className="flex flex-col items-center gap-2">
-          <Avatar name={myDisplayName} size="lg" />
+          <Avatar name={formatDisplayName(myDisplayName, 'Participant')} size="lg" />
           <div>
             <p className="text-xs uppercase tracking-wider text-gray-500">Your Name</p>
-            <p className="text-xl font-bold text-gray-900">{myDisplayName}</p>
+            <p className="text-xl font-bold text-gray-900">{formatDisplayName(myDisplayName, 'Participant')}</p>
           </div>
         </div>
 

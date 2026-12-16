@@ -9,7 +9,7 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Avatar from '../../components/ui/Avatar';
 import Loader from '../../components/ui/Loader';
-import { getTimeAgo } from '../../utils/helpers';
+import { getTimeAgo, formatDisplayName } from '../../utils/helpers';
 
 export default function LiveResult() {
   const { sessionId } = useParams();
@@ -138,7 +138,7 @@ export default function LiveResult() {
                 <Crown className="w-8 h-8" />
                 <div>
                   <p className="text-warning-100 text-sm">WINNER</p>
-                  <h2 className="text-3xl font-display font-bold">{winner.displayName}</h2>
+                  <h2 className="text-3xl font-display font-bold">{formatDisplayName(winner.displayName, 'Anonymous')}</h2>
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-4 text-center">
@@ -174,8 +174,8 @@ export default function LiveResult() {
                     #{player.rank}
                   </div>
                 </div>
-                <Avatar name={player.displayName} size="xl" />
-                <h3 className="font-semibold text-gray-900 mt-2 text-center">{player.displayName}</h3>
+                <Avatar name={formatDisplayName(player.displayName, 'Anonymous')} size="xl" />
+                <h3 className="font-semibold text-gray-900 mt-2 text-center">{formatDisplayName(player.displayName, 'Anonymous')}</h3>
                 <p className="text-sm text-gray-500">{player.score} pts</p>
               </div>
             ))}
@@ -223,9 +223,9 @@ export default function LiveResult() {
                     </td>
                     <td className="px-4 py-4">
                       <div className="flex items-center gap-3">
-                        <Avatar name={player.displayName} size="sm" />
+                        <Avatar name={formatDisplayName(player.displayName, 'Anonymous')} size="sm" />
                         <div>
-                          <p className="font-medium text-gray-900">{player.displayName}</p>
+                          <p className="font-medium text-gray-900">{formatDisplayName(player.displayName, 'Anonymous')}</p>
                           <p className="text-xs text-gray-500 flex items-center gap-1">
                             {player.isGuest ? (
                               <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
@@ -348,7 +348,7 @@ export default function LiveResult() {
                         <p className="font-medium text-sm text-gray-900 truncate">
                           {feedScope === 'all' && (
                             <span className="text-primary-700 font-semibold mr-1.5">
-                              {item.displayName}{item.isMe ? ' (You)' : ''}:
+                              {formatDisplayName(item.displayName, 'Anonymous')}{item.isMe ? ' (You)' : ''}:
                             </span>
                           )}
                           Q{item.questionIndex + 1}. {item.questionText}

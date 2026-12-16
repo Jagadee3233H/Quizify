@@ -173,3 +173,12 @@ export const formatStudentOptions = (options = [], shuffleOptions = false) => {
   }));
   return shuffleOptions ? shuffleArray(indexed) : indexed;
 };
+
+export const formatDisplayName = (name, fallback = '') => {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (!trimmed) return fallback;
+  return trimmed
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+};

@@ -2,27 +2,20 @@ import axios from 'axios';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-// Helper to get token from cookie
-const getCookieToken = () => {
-  const cookieString = document.cookie;
-  const cookies = cookieString.split('; ').reduce((acc, cookie) => {
-    const [key, value] = cookie.split('=');
-    acc[key] = value;
-    return acc;
-  }, {});
-  return cookies.token || null;
+const parseCookieValue = (name) => {
+  const cookie = document.cookie
+    .split('; ')
+    .find((row) => row.startsWith(`${name}=`));
+  if (!cookie) return null;
+  const val = decodeURIComponent(cookie.slice(name.length + 1));
+  return val && val !== 'none' ? val : null;
 };
 
+// Helper to get token from cookie
+const getCookieToken = () => parseCookieValue('token');
+
 // Helper to get refresh token from cookie
-const getCookieRefreshToken = () => {
-  const cookieString = document.cookie;
-  const cookies = cookieString.split('; ').reduce((acc, cookie) => {
-    const [key, value] = cookie.split('=');
-    acc[key] = value;
-    return acc;
-  }, {});
-  return cookies.refreshToken || null;
-};
+const getCookieRefreshToken = () => parseCookieValue('refreshToken');
 
 const api = axios.create({
   baseURL: `${API_URL}/api`,
@@ -55,8 +48,11 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // Handle 401 Unauthorized
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    const requestUrl = originalRequest?.url || '';
+    const isAuthCredentialRoute = /^\/auth\/(admin\/)?(login|register|refresh|forgot-password|reset-password)/.test(requestUrl);
+
+    // Handle 401 Unauthorized on protected requests (never intercept login/register 401s)
+    if (error.response?.status === 401 && !originalRequest._retry && !isAuthCredentialRoute) {
       originalRequest._retry = true;
 
       try {
@@ -82,10 +78,13 @@ api.interceptors.response.use(
           return api(originalRequest);
         }
       } catch (refreshError) {
-        // Refresh failed, clear all auth data and redirect to login
+        // Refresh failed, clear all auth data and redirect only if not already on a public/auth page
         localStorage.removeItem('token');
         localStorage.removeItem('refreshToken');
-        window.location.href = '/login';
+        const path = window.location.pathname;
+        if (!['/login', '/register', '/admin/login', '/admin/register', '/'].includes(path) && !path.startsWith('/live/')) {
+          window.location.href = '/login';
+        }
         return Promise.reject(refreshError);
       }
     }

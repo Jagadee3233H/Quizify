@@ -24,6 +24,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import Avatar from '../ui/Avatar';
 import toast from '../ui/Toast';
+import { formatDisplayName } from '../../utils/helpers';
 
 const Sidebar = ({
   variant = 'student',
@@ -108,10 +109,13 @@ const Sidebar = ({
         title: 'Admin Features',
         items: [
           { name: 'Admin Dashboard', href: '/admin', routePath: '/admin', icon: LayoutDashboard },
+          { name: 'Quiz Moderation', href: '/admin/quizzes', routePath: '/admin/quizzes', icon: BookOpen },
+          { name: 'Attempt Logs', href: '/admin/attempts', routePath: '/admin/attempts', icon: History },
           { name: 'User Management', href: '/admin/users', routePath: '/admin/users', icon: Users },
           { name: 'Host Management', href: '/admin/hosts', routePath: '/admin/hosts', icon: Shield },
           { name: 'Platform Statistics', href: '/admin/statistics', routePath: '/admin/statistics', icon: BarChart3 },
           { name: 'Live Sessions', href: '/admin/live-sessions', routePath: '/admin/live-sessions', icon: Zap },
+          { name: 'Admin Profile', href: '/admin/profile', routePath: '/admin/profile', icon: User },
         ],
       },
     ],
@@ -121,7 +125,7 @@ const Sidebar = ({
   const allItems = sections.flatMap((section) => section.items);
 
   const profileRoute =
-    variant === 'host' ? '/host/profile' : variant === 'admin' ? '/admin' : '/profile';
+    variant === 'host' ? '/host/profile' : variant === 'admin' ? '/admin/profile' : '/profile';
 
   const isActive = (item) => {
     if (item.matchRegex) {
@@ -279,9 +283,9 @@ const Sidebar = ({
 
       <div className="p-3 border-t border-gray-100 dark:border-gray-800 flex-shrink-0">
         <div className="flex items-center gap-3 px-3 py-2">
-          <Avatar name={user?.name} src={user?.profileImage} size="md" />
+          <Avatar name={formatDisplayName(user?.name)} src={user?.profileImage} size="md" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{user?.name}</p>
+            <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{formatDisplayName(user?.name)}</p>
             <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user?.email}</p>
           </div>
         </div>

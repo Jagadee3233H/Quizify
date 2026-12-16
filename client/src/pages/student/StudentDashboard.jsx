@@ -35,7 +35,7 @@ import Select from '../../components/ui/Select';
 import Avatar from '../../components/ui/Avatar';
 import Chart from '../../components/ui/Chart';
 import Pagination from '../../components/ui/Pagination';
-import { formatTime, getTimeAgo } from '../../utils/helpers';
+import { formatTime, getTimeAgo, formatDisplayName } from '../../utils/helpers';
 import { Loader } from '../../components/ui/Loader';
 
 export default function StudentDashboard() {
@@ -110,10 +110,15 @@ export default function StudentDashboard() {
       {/* Welcome Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-display font-bold text-gray-900">
-            Welcome back, {user?.name?.split(' ')[0] || 'Student'}!
+          <p className="text-sm font-semibold uppercase tracking-wider text-primary-600 dark:text-primary-400">
+            Student
+          </p>
+          <h1 className="text-2xl font-display font-bold text-gray-900 dark:text-gray-100">
+            {formatDisplayName(user?.name, 'Student')} Dashboard
           </h1>
-          <p className="text-gray-600 mt-1">Here's your learning overview</p>
+          <p className="text-gray-600 dark:text-gray-400 mt-1">
+            Welcome back, {formatDisplayName(user?.name?.split(' ')[0], 'Student')}! Here's your learning overview
+          </p>
         </div>
         <div className="flex gap-3">
           <Link to="/explore">

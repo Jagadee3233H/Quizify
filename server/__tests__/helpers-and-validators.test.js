@@ -1,6 +1,7 @@
 import { describe, test, expect } from '@jest/globals';
 import mongoose from 'mongoose';
 import QuizAttempt from '../models/QuizAttempt.js';
+import { builtInQuizzes } from '../data/builtInQuizzes.js';
 import {
   formatTime,
   calculatePercentage,
@@ -10,16 +11,17 @@ import {
   gradeQuestionAnswer,
   generateFunGuestName,
   formatStudentOptions,
+  formatDisplayName,
 } from '../utils/helpers.js';
 import { generateToken, verifyToken } from '../utils/jwt.js';
-import { registerSchema, resetPasswordSchema } from '../validators/authValidator.js';
+import { registerSchema, resetPasswordSchema, updateProfileSchema } from '../validators/authValidator.js';
 import { createQuizSchema, questionSchema } from '../validators/quizValidator.js';
 import {
   createLiveSessionSchema,
   joinLiveSessionSchema,
   submitAnswerSchema,
 } from '../validators/liveValidator.js';
-import { scoreLiveAnswer } from '../sockets/index.js';
+import { scoreLiveAnswer, isSessionInactive, LIVE_INACTIVITY_TIMEOUT_MS } from '../sockets/index.js';
 
 describe('Server Helpers', () => {
   test('formatTime formats seconds into mm:ss', () => {
@@ -254,5 +256,67 @@ describe('Wayground Grading, Naming & Live Scoring', () => {
       selectedAnswers: [{ questionId: new mongoose.Types.ObjectId() }],
     });
     expect(validAttempt.validateSync()).toBeUndefined();
+  });
+
+  test('builtInQuizzes provides 12 published quizzes (20-30 valid MCQs each) across all requested tracks', () => {
+    expect(builtInQuizzes).toHaveLength(12);
+
+    const byTrack = builtInQuizzes.reduce((acc, quiz) => {
+      const key = `${quiz.category}::${quiz.subject}`;
+      acc[key] = acc[key] || [];
+      acc[key].push(quiz);
+      return acc;
+    }, {});
+
+    expect(byTrack['Grammar::English']?.map((q) => q.difficulty)).toEqual(['easy', 'medium', 'hard']);
+    expect(byTrack['Programming::Python']?.map((q) => q.difficulty)).toEqual(['easy', 'medium', 'hard']);
+    expect(byTrack['Programming::Java']?.map((q) => q.difficulty)).toEqual(['easy', 'medium', 'hard']);
+    expect(byTrack['General Knowledge::Aptitude & Reasoning']?.map((q) => q.difficulty)).toEqual(['easy', 'medium', 'hard']);
+
+    for (const quiz of builtInQuizzes) {
+      expect(quiz.isPublished).toBe(true);
+      expect(quiz.visibility).toBe('public');
+      expect(quiz.questions.length).toBeGreaterThanOrEqual(20);
+      expect(quiz.questions.length).toBeLessThanOrEqual(30);
+
+      for (const question of quiz.questions) {
+        expect(question.questionText.trim().length).toBeGreaterThan(3);
+        expect(Array.isArray(question.options)).toBe(true);
+        expect(question.options).toHaveLength(4);
+        expect(new Set(question.options.map((o) => o.trim())).size).toBe(4);
+        expect(Number.isInteger(question.correctAnswer)).toBe(true);
+        expect(question.correctAnswer).toBeGreaterThanOrEqual(0);
+        expect(question.correctAnswer).toBeLessThan(4);
+        expect(question.explanation.trim().length).toBeGreaterThan(0);
+        expect(question.marks).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
+
+  test('formatDisplayName capitalizes first letter of each word', () => {
+    expect(formatDisplayName('ram prasad')).toBe('Ram Prasad');
+    expect(formatDisplayName('  alice  ')).toBe('Alice');
+    expect(formatDisplayName(null, 'Anonymous')).toBe('Anonymous');
+  });
+
+  test('isSessionInactive enforces 10-minute inactivity timeout for waiting and active sessions', () => {
+    const now = Date.now();
+    expect(LIVE_INACTIVITY_TIMEOUT_MS).toBe(10 * 60 * 1000);
+
+    // Waiting 10 mins with no joins -> inactive
+    expect(isSessionInactive({ status: 'waiting', lastActivityAt: new Date(now - 10 * 60 * 1000) }, now)).toBe(true);
+    // Active 10 mins with no answers/joins -> inactive
+    expect(isSessionInactive({ status: 'active', lastActivityAt: new Date(now - 10 * 60 * 1000 - 1000) }, now)).toBe(true);
+    // Active 5 mins since last join/answer -> still active
+    expect(isSessionInactive({ status: 'active', lastActivityAt: new Date(now - 5 * 60 * 1000) }, now)).toBe(false);
+    // Already ended -> false
+    expect(isSessionInactive({ status: 'ended', lastActivityAt: new Date(now - 20 * 60 * 1000) }, now)).toBe(false);
+  });
+
+  test('updateProfileSchema accepts empty string, http URL, and base64 image data URL while rejecting unsafe schemes', () => {
+    expect(updateProfileSchema.validate({ profileImage: '' }).error).toBeUndefined();
+    expect(updateProfileSchema.validate({ profileImage: 'https://example.com/avatar.png' }).error).toBeUndefined();
+    expect(updateProfileSchema.validate({ profileImage: 'data:image/png;base64,iVBORw0KGgo=' }).error).toBeUndefined();
+    expect(updateProfileSchema.validate({ profileImage: 'javascript:alert(1)' }).error).toBeDefined();
   });
 });

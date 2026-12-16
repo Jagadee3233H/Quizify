@@ -9,6 +9,7 @@ import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
 import Loader from '../../components/ui/Loader';
+import { formatDisplayName } from '../../utils/helpers';
 
 export default function JoinLiveSession() {
   const { pin } = useParams();
@@ -74,7 +75,7 @@ export default function JoinLiveSession() {
     setJoining(true);
     setNameError('');
     try {
-      const trimmedName = (data.guestName || '').trim();
+      const trimmedName = formatDisplayName(data.guestName);
       const payload = {
         pin: session?.gamePin || data.pin,
         asGuest: true,

@@ -21,6 +21,7 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import toast from '../components/ui/Toast';
 import { getDashboardRoute } from '../routes/roleGuards';
+import { formatDisplayName } from '../utils/helpers';
 
 export default function Home() {
   const { user } = useAuth();
@@ -42,7 +43,7 @@ export default function Home() {
   const roleCards = {
     student: [
       {
-        title: 'Student Dashboard',
+        title: `${formatDisplayName(user?.name, 'Student')} Dashboard`,
         description: 'View your progress overview, recent attempts, and scores.',
         href: '/dashboard',
         icon: LayoutDashboard,
@@ -72,7 +73,7 @@ export default function Home() {
     ],
     host: [
       {
-        title: 'Host Dashboard',
+        title: `${formatDisplayName(user?.name, 'Host')} Dashboard`,
         description: 'Monitor quiz stats, student attempts, and active live sessions.',
         href: '/host/dashboard',
         icon: LayoutDashboard,
@@ -102,30 +103,30 @@ export default function Home() {
     ],
     admin: [
       {
-        title: 'Admin Dashboard',
+        title: `${formatDisplayName(user?.name, 'Admin')} Dashboard`,
         description: 'View platform-wide KPIs, user growth, and recent activity.',
         href: '/admin',
         icon: LayoutDashboard,
         color: 'primary',
       },
       {
-        title: 'Host Management',
-        description: 'Create, activate, deactivate, or remove quiz creator accounts.',
-        href: '/admin/hosts',
-        icon: Shield,
+        title: 'Quiz Moderation',
+        description: 'Review, publish, unpublish, or remove platform quizzes.',
+        href: '/admin/quizzes',
+        icon: BookOpen,
         color: 'secondary',
       },
       {
-        title: 'User Management',
-        description: 'Search, filter, and manage students, hosts, and admins.',
+        title: 'User & Host Control',
+        description: 'Create, edit, activate, and inspect student or host accounts.',
         href: '/admin/users',
         icon: Users,
         color: 'success',
       },
       {
-        title: 'Platform Statistics',
-        description: 'Analyze user growth, quiz trends, and live session metrics.',
-        href: '/admin/statistics',
+        title: 'Attempt Logs & Analytics',
+        description: 'Inspect student evaluation logs, problem questions, and trends.',
+        href: '/admin/attempts',
         icon: BarChart3,
         color: 'warning',
       },
@@ -155,7 +156,7 @@ export default function Home() {
                 Quizify Workspace Home
               </div>
               <h1 className="text-3xl sm:text-4xl font-display font-bold">
-                Welcome back, {user?.name?.split(' ')[0] || 'User'}!
+                Welcome back, {formatDisplayName(user?.name?.split(' ')[0], 'User')}!
               </h1>
               <p className="text-primary-100 max-w-2xl">
                 You are signed in as <span className="font-semibold capitalize text-white">{user?.role || 'student'}</span>. Jump straight into your dashboard, launch a quiz, or join a live session below.
@@ -166,13 +167,11 @@ export default function Home() {
                     Go to Dashboard
                   </Button>
                 </Link>
-                {user?.role !== 'admin' && (
-                  <Link to={user?.role === 'host' ? '/host/profile' : '/profile'}>
-                    <Button variant="outline" size="lg" className="border-white text-white hover:bg-white/10" leftIcon={<User className="w-5 h-5" />}>
-                      My Profile
-                    </Button>
-                  </Link>
-                )}
+                <Link to={user?.role === 'host' ? '/host/profile' : user?.role === 'admin' ? '/admin/profile' : '/profile'}>
+                  <Button variant="outline" size="lg" className="border-white text-white hover:bg-white/10" leftIcon={<User className="w-5 h-5" />}>
+                    My Profile
+                  </Button>
+                </Link>
               </div>
             </div>
 

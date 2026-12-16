@@ -9,7 +9,7 @@ import Button from '../../components/ui/Button';
 import Chart from '../../components/ui/Chart';
 import Loader from '../../components/ui/Loader';
 import Table from '../../components/ui/Table';
-import { getTimeAgo } from '../../utils/helpers';
+import { getTimeAgo, formatDisplayName } from '../../utils/helpers';
 
 export default function AdminDashboard() {
   const [dashboardData, setDashboardData] = useState(null);
@@ -165,6 +165,22 @@ export default function AdminDashboard() {
           <Card>
             <h2 className="section-title mb-4">Quick Actions</h2>
             <div className="space-y-3">
+              <Link to="/admin/quizzes" className="block">
+                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<BookOpen className="w-5 h-5" />}>
+                  <div>
+                    <p className="font-medium text-gray-900">Moderate Quizzes</p>
+                    <p className="text-sm text-gray-500">Inspect, publish, or remove quizzes</p>
+                  </div>
+                </Button>
+              </Link>
+              <Link to="/admin/attempts" className="block">
+                <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<Award className="w-5 h-5" />}>
+                  <div>
+                    <p className="font-medium text-gray-900">Attempt &amp; Score Logs</p>
+                    <p className="text-sm text-gray-500">Audit student quiz submissions</p>
+                  </div>
+                </Button>
+              </Link>
               <Link to="/admin/hosts" className="block">
                 <Button variant="outline" className="w-full justify-start gap-3" leftIcon={<Users className="w-5 h-5" />}>
                   <div>
@@ -230,7 +246,7 @@ export default function AdminDashboard() {
                         {user.name?.charAt(0)?.toUpperCase()}
                       </div>
                       <div>
-                        <p className="font-medium text-gray-900">{user.name}</p>
+                        <p className="font-medium text-gray-900">{formatDisplayName(user.name)}</p>
                         <p className="text-sm text-gray-500">{user.email}</p>
                       </div>
                     </div>
@@ -286,7 +302,7 @@ export default function AdminDashboard() {
                     <p className="font-medium text-gray-900 truncate max-w-xs">{session.quizId?.title}</p>
                   </Table.Cell>
                   <Table.Cell>
-                    <p className="text-gray-900">{session.hostId?.name}</p>
+                    <p className="text-gray-900">{formatDisplayName(session.hostId?.name)}</p>
                   </Table.Cell>
                   <Table.Cell align="center">
                     <span className="font-mono text-gray-700">{session.participantCount || 0}</span>
@@ -306,6 +322,51 @@ export default function AdminDashboard() {
           </Table>
         </Card>
       </div>
+
+      {/* Recent Quizzes */}
+      <Card>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="section-title">Recent Quizzes</h2>
+          <Link to="/admin/quizzes">
+            <Button variant="ghost" size="sm">Moderate All</Button>
+          </Link>
+        </div>
+        <Table>
+          <Table.Header>
+            <Table.Row>
+              <Table.HeaderCell>Quiz</Table.HeaderCell>
+              <Table.HeaderCell>Host</Table.HeaderCell>
+              <Table.HeaderCell align="center">Questions</Table.HeaderCell>
+              <Table.HeaderCell align="center">Status</Table.HeaderCell>
+              <Table.HeaderCell>Created</Table.HeaderCell>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body emptyMessage="No quizzes created yet" emptyColSpan={5}>
+            {recentQuizzes.map((quiz) => (
+              <Table.Row key={quiz._id}>
+                <Table.Cell>
+                  <p className="font-medium text-gray-900 dark:text-gray-100 truncate max-w-xs">{quiz.title}</p>
+                  <p className="text-xs text-gray-500">{quiz.subject} • {quiz.category}</p>
+                </Table.Cell>
+                <Table.Cell>
+                  <p className="text-gray-900 dark:text-gray-100">{formatDisplayName(quiz.createdBy?.name, 'Unknown')}</p>
+                </Table.Cell>
+                <Table.Cell align="center">
+                  <span className="font-mono text-gray-700 dark:text-gray-300">{quiz.questionCount ?? quiz.questions?.length ?? 0}</span>
+                </Table.Cell>
+                <Table.Cell align="center">
+                  <Badge variant={quiz.isPublished ? 'success' : 'warning'}>
+                    {quiz.isPublished ? 'Published' : 'Draft'}
+                  </Badge>
+                </Table.Cell>
+                <Table.Cell>
+                  <span className="text-gray-600">{getTimeAgo(quiz.createdAt)}</span>
+                </Table.Cell>
+              </Table.Row>
+            ))}
+          </Table.Body>
+        </Table>
+      </Card>
     </div>
   );
 }

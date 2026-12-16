@@ -5,7 +5,7 @@ import { config } from '../config/env.js';
 import LiveSession from '../models/LiveSession.js';
 import LiveParticipant from '../models/LiveParticipant.js';
 import Question from '../models/Question.js';
-import { gradeQuestionAnswer, formatStudentOptions } from '../utils/helpers.js';
+import { gradeQuestionAnswer, formatStudentOptions, formatDisplayName } from '../utils/helpers.js';
 
 let io = null;
 
@@ -61,7 +61,7 @@ export const getLeaderboardData = async (sessionId) => {
   return participants.map((p, index) => ({
     rank: index + 1,
     id: p._id,
-    displayName: p.guestName || p.userId?.name || 'Anonymous',
+    displayName: formatDisplayName(p.guestName || p.userId?.name, 'Anonymous'),
     isGuest: !p.userId,
     score: p.score,
     correctAnswers: p.correctAnswers,
@@ -300,7 +300,12 @@ export const initializeSocket = (server) => {
 
         await participant.save();
 
-        const displayName = participant.guestName || participant.userId?.name || 'Anonymous';
+        session.lastActivityAt = new Date();
+        if (typeof session.save === 'function') {
+          await session.save();
+        }
+
+        const displayName = formatDisplayName(participant.guestName || participant.userId?.name, 'Anonymous');
         io.to(`session:${sessionId}`).emit('answer-received', {
           participantId: participant._id,
           questionIndex,
@@ -532,7 +537,7 @@ export const initializeSocket = (server) => {
 
           io.to(`session:${participant.sessionId}`).emit('participant-left', {
             participantId: participant._id,
-            displayName: participant.guestName || participant.userId?.name || 'Anonymous',
+            displayName: formatDisplayName(participant.guestName || participant.userId?.name, 'Anonymous'),
           });
         }
       } catch (error) {
@@ -728,7 +733,7 @@ async function handleQuestionTimeout(sessionId) {
   });
 
   if (session.currentQuestionIndex + 1 >= questions.length) {
-    await endSession(sessionId);
+    await endSession(sessionId, { reason: 'completed' });
   } else {
     session.currentQuestionIndex += 1;
     session.questionStartTime = new Date();
@@ -737,21 +742,87 @@ async function handleQuestionTimeout(sessionId) {
   }
 }
 
-export async function endSession(sessionId) {
+export const LIVE_INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
+
+/**
+ * Checks whether a live session has been idle without joins or answers for the timeout window.
+ */
+export function isSessionInactive(session, now = Date.now(), timeoutMs = LIVE_INACTIVITY_TIMEOUT_MS) {
+  if (!session || !['waiting', 'active', 'paused'].includes(session.status)) {
+    return false;
+  }
+  const reference = session.lastActivityAt || session.startedAt || session.createdAt;
+  if (!reference) return false;
+  const referenceMs = new Date(reference).getTime();
+  if (Number.isNaN(referenceMs)) return false;
+  return now - referenceMs >= timeoutMs;
+}
+
+export async function endSession(sessionId, options = {}) {
+  const { reason = 'manual', message = null } = options || {};
   const session = await LiveSession.findById(sessionId);
   if (!session) return [];
 
   session.status = 'ended';
   session.endedAt = new Date();
+  session.endedReason = reason;
   await session.save();
 
   clearQuestionTimer(sessionId);
 
   const leaderboard = await getLeaderboardData(sessionId);
-  const currentIO = getIO();
-  currentIO.to(`session:${sessionId}`).emit('session-ended', {
-    finalLeaderboard: leaderboard,
-  });
+  try {
+    const currentIO = getIO();
+    currentIO.to(`session:${sessionId}`).emit('session-ended', {
+      finalLeaderboard: leaderboard,
+      reason,
+      message,
+    });
+  } catch {
+    // Socket.IO may not be initialized in tests or early startup
+  }
 
   return leaderboard;
+}
+
+/**
+ * Automatically stops waiting, active, or paused live sessions idle for 10+ minutes.
+ */
+export async function stopInactiveLiveSessions(now = Date.now(), timeoutMs = LIVE_INACTIVITY_TIMEOUT_MS) {
+  const openSessions = await LiveSession.find({
+    status: { $in: ['waiting', 'active', 'paused'] },
+  });
+
+  const stoppedIds = [];
+  for (const session of openSessions) {
+    if (isSessionInactive(session, now, timeoutMs)) {
+      await endSession(session._id.toString(), {
+        reason: 'inactivity',
+        message: 'Live quiz stopped automatically after 10 minutes without student joins or answers.',
+      });
+      stoppedIds.push(session._id.toString());
+    }
+  }
+  return stoppedIds;
+}
+
+export function startLiveInactivityMonitor(intervalMs = 30 * 1000) {
+  stopLiveInactivityMonitor();
+  const monitor = setInterval(() => {
+    stopInactiveLiveSessions().catch((err) => {
+      console.error('Live inactivity monitor error:', err.message);
+    });
+  }, intervalMs);
+  if (typeof monitor.unref === 'function') {
+    monitor.unref();
+  }
+  global.liveInactivityMonitor = monitor;
+  return monitor;
+}
+
+export function stopLiveInactivityMonitor() {
+  if (global.liveInactivityMonitor) {
+    clearInterval(global.liveInactivityMonitor);
+    delete global.liveInactivityMonitor;
+  }
 }

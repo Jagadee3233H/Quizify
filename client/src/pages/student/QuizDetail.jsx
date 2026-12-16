@@ -7,6 +7,7 @@ import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { Loader } from '../../components/ui/Loader';
+import { formatDisplayName } from '../../utils/helpers';
 
 export default function QuizDetail() {
   const { id } = useParams();
@@ -131,7 +132,7 @@ export default function QuizDetail() {
               </div>
               <div>
                 <p className="text-sm text-gray-500">Created By</p>
-                <p className="font-medium text-gray-900">{quiz.createdBy?.name || 'Unknown'}</p>
+                <p className="font-medium text-gray-900">{formatDisplayName(quiz.createdBy?.name, 'Unknown')}</p>
               </div>
             </div>
           </Card>

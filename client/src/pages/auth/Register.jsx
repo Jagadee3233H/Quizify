@@ -220,11 +220,21 @@ export default function Register() {
         </Button>
       </form>
 
-      <div className="mt-6 text-center">
+      <div className="mt-6 text-center space-y-2">
         <p className="text-gray-600">
           Already have an account?{' '}
           <Link to="/login" className="link font-medium">
             Sign in
+          </Link>
+        </p>
+        <p className="text-xs text-gray-500">
+          Administrator?{' '}
+          <Link to="/admin/register" className="link font-medium">
+            Register Admin Account
+          </Link>
+          {' • '}
+          <Link to="/admin/login" className="link font-medium">
+            Admin Sign In
           </Link>
         </p>
       </div>

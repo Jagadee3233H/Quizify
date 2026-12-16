@@ -30,7 +30,7 @@ import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import Loader from '../../components/ui/Loader';
-import { formatTime } from '../../utils/helpers';
+import { formatTime, formatDisplayName } from '../../utils/helpers';
 
 export default function LiveQuizInterface() {
   const { sessionId } = useParams();
@@ -249,6 +249,9 @@ export default function LiveQuizInterface() {
 
     const unsubSessionEnded = on('session-ended', (data) => {
       if (data.finalLeaderboard) setLeaderboard(data.finalLeaderboard);
+      if (data?.message) {
+        toast.info(data.message);
+      }
       setSessionEnded(true);
       setTimeout(() => navigate(`/live/result/${sessionId}`), 2000);
     });
@@ -630,7 +633,7 @@ export default function LiveQuizInterface() {
                     {index + 1}
                   </span>
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-gray-900 truncate">{player.displayName}</p>
+                    <p className="font-medium text-gray-900 truncate">{formatDisplayName(player.displayName, 'Anonymous')}</p>
                     <p className="text-xs text-gray-500">
                       {player.correctAnswers} correct {player.streak > 1 ? `• 🔥 ${player.streak}` : ''}
                     </p>
@@ -946,7 +949,7 @@ export default function LiveQuizInterface() {
                     {leaderboard.slice(0, 10).map((player, index) => (
                       <div key={player.id} className="flex items-center justify-between p-2 rounded-xl bg-gray-50">
                         <span className="text-sm font-medium text-gray-900">
-                          #{index + 1} {player.displayName}
+                          #{index + 1} {formatDisplayName(player.displayName, 'Anonymous')}
                         </span>
                         <span className="font-bold text-gray-900">{player.score}</span>
                       </div>

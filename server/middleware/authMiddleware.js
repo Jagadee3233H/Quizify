@@ -6,13 +6,11 @@ import asyncHandler from '../utils/asyncHandler.js';
 export const protect = asyncHandler(async (req, res, next) => {
   let token;
 
-  // Check for token in cookies
-  if (req.cookies?.token) {
-    token = req.cookies.token;
-  }
-  // Check for token in Authorization header
-  else if (req.headers.authorization?.startsWith('Bearer ')) {
+  // Check for token in Authorization header first, then non-empty cookie
+  if (req.headers.authorization?.startsWith('Bearer ')) {
     token = req.headers.authorization.split(' ')[1];
+  } else if (req.cookies?.token && req.cookies.token !== 'none') {
+    token = req.cookies.token;
   }
 
   if (!token) {
@@ -64,10 +62,10 @@ export const authorize = (...roles) => {
 export const optionalAuth = asyncHandler(async (req, res, next) => {
   let token;
 
-  if (req.cookies?.token) {
-    token = req.cookies.token;
-  } else if (req.headers.authorization?.startsWith('Bearer ')) {
+  if (req.headers.authorization?.startsWith('Bearer ')) {
     token = req.headers.authorization.split(' ')[1];
+  } else if (req.cookies?.token && req.cookies.token !== 'none') {
+    token = req.cookies.token;
   }
 
   if (token) {

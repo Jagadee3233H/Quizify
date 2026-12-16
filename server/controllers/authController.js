@@ -13,6 +13,25 @@ const cookieOptions = (rememberMe = false) => ({
   maxAge: rememberMe ? 30 * 24 * 60 * 60 * 1000 : config.jwtCookieExpire * 24 * 60 * 60 * 1000,
 });
 
+const issueAuthSession = (res, user, rememberMe = false) => {
+  const token = generateToken({ id: user._id, role: user.role });
+  const refreshToken = generateRefreshToken({ id: user._id });
+
+  res.cookie('token', token, cookieOptions(rememberMe));
+  res.cookie('refreshToken', refreshToken, cookieOptions(true));
+
+  const userData = user.toObject();
+  delete userData.password;
+  return { user: userData, token };
+};
+
+const verifyAdminKey = (providedKey = '') => {
+  const expected = Buffer.from(String(config.adminRegisterKey || ''), 'utf8');
+  const actual = Buffer.from(String(providedKey || '').trim(), 'utf8');
+  if (!expected.length || expected.length !== actual.length) return false;
+  return crypto.timingSafeEqual(expected, actual);
+};
+
 export const register = asyncHandler(async (req, res, next) => {
   const { name, email, password, role } = req.body;
 
@@ -31,17 +50,10 @@ export const register = asyncHandler(async (req, res, next) => {
     role: userRole,
   });
 
-  const token = generateToken({ id: user._id, role: user.role });
-  const refreshToken = generateRefreshToken({ id: user._id });
-
-  res.cookie('token', token, cookieOptions(false));
-  res.cookie('refreshToken', refreshToken, cookieOptions(true));
-
-  const userData = user.toObject();
-  delete userData.password;
+  const payload = issueAuthSession(res, user, false);
 
   res.status(201).json(
-    new ApiResponse(201, { user: userData, token }, 'Registration successful')
+    new ApiResponse(201, payload, 'Registration successful')
   );
 });
 
@@ -65,17 +77,68 @@ export const login = asyncHandler(async (req, res, next) => {
   user.lastLogin = new Date();
   await user.save({ validateBeforeSave: false });
 
-  const token = generateToken({ id: user._id, role: user.role });
-  const refreshToken = generateRefreshToken({ id: user._id });
-
-  res.cookie('token', token, cookieOptions(rememberMe));
-  res.cookie('refreshToken', refreshToken, cookieOptions(true));
-
-  const userData = user.toObject();
-  delete userData.password;
+  const payload = issueAuthSession(res, user, rememberMe);
 
   res.status(200).json(
-    new ApiResponse(200, { user: userData, token }, 'Login successful')
+    new ApiResponse(200, payload, 'Login successful')
+  );
+});
+
+export const adminRegister = asyncHandler(async (req, res) => {
+  const { name, email, password, adminKey } = req.body;
+
+  if (!verifyAdminKey(adminKey)) {
+    throw new ApiError(403, 'Invalid administrator registration key');
+  }
+
+  const existingUser = await User.findOne({ email });
+  if (existingUser) {
+    throw new ApiError(400, 'User with this email already exists');
+  }
+
+  const adminUser = await User.create({
+    name,
+    email,
+    password,
+    role: 'admin',
+    isActive: true,
+  });
+
+  const payload = issueAuthSession(res, adminUser, false);
+
+  res.status(201).json(
+    new ApiResponse(201, payload, 'Administrator account created successfully')
+  );
+});
+
+export const adminLogin = asyncHandler(async (req, res) => {
+  const { email, password, rememberMe } = req.body;
+
+  const user = await User.findOne({ email }).select('+password');
+  if (!user) {
+    throw new ApiError(401, 'Invalid email or password');
+  }
+
+  if (!user.isActive) {
+    throw new ApiError(401, 'Account is deactivated. Contact administrator.');
+  }
+
+  if (user.role !== 'admin') {
+    throw new ApiError(403, 'Access denied. Administrator account required.');
+  }
+
+  const isMatch = await user.comparePassword(password);
+  if (!isMatch) {
+    throw new ApiError(401, 'Invalid email or password');
+  }
+
+  user.lastLogin = new Date();
+  await user.save({ validateBeforeSave: false });
+
+  const payload = issueAuthSession(res, user, rememberMe);
+
+  res.status(200).json(
+    new ApiResponse(200, payload, 'Administrator login successful')
   );
 });
 

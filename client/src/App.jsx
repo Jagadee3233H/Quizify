@@ -9,6 +9,8 @@ import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import ForgotPassword from './pages/auth/ForgotPassword';
 import ResetPassword from './pages/auth/ResetPassword';
+import AdminLogin from './pages/auth/AdminLogin';
+import AdminRegister from './pages/auth/AdminRegister';
 
 // Pages - Student
 import StudentDashboard from './pages/student/StudentDashboard';
@@ -43,6 +45,9 @@ import HostManagement from './pages/admin/HostManagement';
 import PlatformStatistics from './pages/admin/PlatformStatistics';
 import UserManagement from './pages/admin/UserManagement';
 import LiveSessionsManagement from './pages/admin/LiveSessionsManagement';
+import QuizModeration from './pages/admin/QuizModeration';
+import AttemptLogs from './pages/admin/AttemptLogs';
+import AdminProfile from './pages/admin/AdminProfile';
 
 // Landing & Home
 import Landing from './pages/Landing';
@@ -83,6 +88,8 @@ function AppRoutes() {
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route path="/admin/register" element={<AdminRegister />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password/:token" element={<ResetPassword />} />
       </Route>
@@ -143,8 +150,11 @@ function AppRoutes() {
         <Route path="admin" element={<AdminDashboard />} />
         <Route path="admin/users" element={<UserManagement />} />
         <Route path="admin/hosts" element={<HostManagement />} />
+        <Route path="admin/quizzes" element={<QuizModeration />} />
+        <Route path="admin/attempts" element={<AttemptLogs />} />
         <Route path="admin/statistics" element={<PlatformStatistics />} />
         <Route path="admin/live-sessions" element={<LiveSessionsManagement />} />
+        <Route path="admin/profile" element={<AdminProfile />} />
       </Route>
 
       {/* 404 / Unauthorized */}

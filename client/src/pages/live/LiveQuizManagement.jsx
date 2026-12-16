@@ -27,7 +27,7 @@ import Avatar from '../../components/ui/Avatar';
 import Loader from '../../components/ui/Loader';
 import Modal from '../../components/ui/Modal';
 import QrCode from '../../components/ui/QrCode';
-import { formatTime } from '../../utils/helpers';
+import { formatTime, formatDisplayName } from '../../utils/helpers';
 
 export default function LiveQuizManagement() {
   const { sessionId } = useParams();
@@ -129,7 +129,10 @@ export default function LiveQuizManagement() {
 
     const unsubEnded = on('session-ended', (data) => {
       if (data.finalLeaderboard) setLeaderboard(data.finalLeaderboard);
-      setSession((prev) => (prev ? { ...prev, status: 'ended' } : prev));
+      setSession((prev) => (prev ? { ...prev, status: 'ended', endedReason: data?.reason || prev.endedReason } : prev));
+      if (data?.message) {
+        toast.info(data.message);
+      }
       refreshData();
     });
 
@@ -323,11 +326,11 @@ export default function LiveQuizManagement() {
               >
                 #{index + 1}
               </span>
-              <Avatar name={player.displayName} size={expanded ? 'md' : 'sm'} />
+              <Avatar name={formatDisplayName(player.displayName, 'Anonymous')} size={expanded ? 'md' : 'sm'} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <p className={`${expanded ? 'text-base' : 'text-sm'} font-medium text-gray-900 dark:text-gray-100 truncate flex items-center gap-1.5`}>
-                    {player.displayName}
+                    {formatDisplayName(player.displayName, 'Anonymous')}
                     {rawParticipant && (
                       <span
                         className={`w-2 h-2 rounded-full flex-shrink-0 ${rawParticipant.isConnected ? 'bg-success-500' : 'bg-gray-300 dark:bg-gray-600'}`}
@@ -424,6 +427,15 @@ export default function LiveQuizManagement() {
           )}
         </div>
       </div>
+
+      {isEnded && session.endedReason === 'inactivity' && (
+        <div className="p-4 rounded-xl bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 flex items-center gap-3 text-warning-800 dark:text-warning-300">
+          <Clock className="w-5 h-5 flex-shrink-0" />
+          <p className="text-sm font-medium">
+            This live quiz was stopped automatically after 10 minutes without student joins or answers.
+          </p>
+        </div>
+      )}
 
       {/* Waiting Room Banner */}
       {isWaiting && (

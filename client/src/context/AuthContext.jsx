@@ -1,5 +1,12 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authApi } from '../services/authApi';
+import { formatDisplayName } from '../utils/helpers';
+
+const normalizeAuthUser = (userData) => (
+  userData
+    ? { ...userData, name: formatDisplayName(userData.name, userData.name || '') }
+    : null
+);
 
 // Helper to get token from cookie
 const getCookieToken = () => {
@@ -19,10 +26,12 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const clearError = useCallback(() => setError(null), []);
+
   const fetchUser = useCallback(async () => {
     try {
       const response = await authApi.getMe();
-      setUser(response.data.data.user);
+      setUser(normalizeAuthUser(response.data.data.user));
     } catch (err) {
       setUser(null);
     } finally {
@@ -34,35 +43,32 @@ export function AuthProvider({ children }) {
     fetchUser();
   }, [fetchUser]);
 
-  const login = async (credentials) => {
+  const authenticateWith = async (requestFn, fallbackMessage) => {
     setError(null);
     try {
-      const response = await authApi.login(credentials);
+      const response = await requestFn();
       const authData = response.data.data;
-      // Token is set in cookie by server, but also save to localStorage for backward compatibility
       localStorage.setItem('token', authData.token);
-      setUser(authData.user);
-      return authData;
+      const normalizedUser = normalizeAuthUser(authData.user);
+      setUser(normalizedUser);
+      return { ...authData, user: normalizedUser };
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed');
+      setError(err.response?.data?.message || fallbackMessage);
       throw err;
     }
   };
 
-  const register = async (userData) => {
-    setError(null);
-    try {
-      const response = await authApi.register(userData);
-      const authData = response.data.data;
-      // Token is set in cookie by server, but also save to localStorage for backward compatibility
-      localStorage.setItem('token', authData.token);
-      setUser(authData.user);
-      return authData;
-    } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed');
-      throw err;
-    }
-  };
+  const login = (credentials) =>
+    authenticateWith(() => authApi.login(credentials), 'Login failed');
+
+  const register = (userData) =>
+    authenticateWith(() => authApi.register(userData), 'Registration failed');
+
+  const adminLogin = (credentials) =>
+    authenticateWith(() => authApi.adminLogin(credentials), 'Admin login failed');
+
+  const adminRegister = (adminData) =>
+    authenticateWith(() => authApi.adminRegister(adminData), 'Admin registration failed');
 
   const logout = async () => {
     try {
@@ -80,8 +86,9 @@ export function AuthProvider({ children }) {
     setError(null);
     try {
       const response = await authApi.updateProfile(profileData);
-      setUser(response.data.data.user);
-      return response.data.data;
+      const normalizedUser = normalizeAuthUser(response.data.data.user);
+      setUser(normalizedUser);
+      return { ...response.data.data, user: normalizedUser };
     } catch (err) {
       setError(err.response?.data?.message || 'Profile update failed');
       throw err;
@@ -103,8 +110,11 @@ export function AuthProvider({ children }) {
     user,
     loading,
     error,
+    clearError,
     login,
     register,
+    adminLogin,
+    adminRegister,
     logout,
     updateProfile,
     changePassword,

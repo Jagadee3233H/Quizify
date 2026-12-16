@@ -1,5 +1,18 @@
-import { useEffect, useState } from 'react';
-import { Calendar, Download, Filter, ChevronDown, TrendingUp, Users, BookOpen, Award, Zap, Target } from 'lucide-react';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import {
+  Download,
+  ChevronDown,
+  TrendingUp,
+  Users,
+  BookOpen,
+  Award,
+  Zap,
+  Target,
+  Shield,
+  Search,
+  Check,
+  X,
+} from 'lucide-react';
 import { adminApi } from '../../services/adminApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
@@ -7,31 +20,172 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Chart from '../../components/ui/Chart';
 import Table from '../../components/ui/Table';
-import Select from '../../components/ui/Select';
+import { formatDisplayName, getTimeAgo } from '../../utils/helpers';
+
+function MultiSelectPicker({ label, items, selectedIds, onChange, icon: Icon }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const wrapperRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const filteredItems = items.filter((item) => {
+    if (!query.trim()) return true;
+    const q = query.trim().toLowerCase();
+    return (
+      (item.name || '').toLowerCase().includes(q) ||
+      (item.email || '').toLowerCase().includes(q) ||
+      (item.role || '').toLowerCase().includes(q)
+    );
+  });
+
+  const toggleItem = (id) => {
+    if (selectedIds.includes(id)) {
+      onChange(selectedIds.filter((item) => item !== id));
+    } else {
+      onChange([...selectedIds, id]);
+    }
+  };
+
+  return (
+    <div ref={wrapperRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="input flex items-center justify-between gap-2 min-w-[210px] text-left"
+        aria-expanded={open}
+      >
+        <span className="flex items-center gap-2 truncate text-sm">
+          <Icon className="w-4 h-4 text-gray-500 flex-shrink-0" />
+          <span className="font-medium text-gray-800 dark:text-gray-200">{label}</span>
+          {selectedIds.length > 0 && (
+            <Badge variant="primary" className="text-xs px-1.5 py-0">
+              {selectedIds.length}
+            </Badge>
+          )}
+        </span>
+        <ChevronDown className="w-4 h-4 text-gray-400 flex-shrink-0" />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 top-full mt-2 w-72 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl z-50 p-3 space-y-2.5">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={`Search ${label.toLowerCase()}...`}
+              className="input pl-8 py-1.5 text-sm w-full"
+            />
+          </div>
+
+          <div className="flex items-center justify-between text-xs border-b border-gray-100 dark:border-gray-800 pb-2">
+            <button
+              type="button"
+              onClick={() => onChange(items.map((item) => item._id))}
+              className="text-primary-600 hover:underline font-medium"
+            >
+              Select All ({items.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange([])}
+              className="text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 font-medium"
+            >
+              Clear
+            </button>
+          </div>
+
+          <div className="max-h-52 overflow-y-auto space-y-1">
+            {filteredItems.length === 0 ? (
+              <p className="text-xs text-gray-500 text-center py-4">No matches found</p>
+            ) : (
+              filteredItems.map((item) => {
+                const checked = selectedIds.includes(item._id);
+                return (
+                  <button
+                    key={item._id}
+                    type="button"
+                    onClick={() => toggleItem(item._id)}
+                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-sm transition-colors ${
+                      checked
+                        ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300'
+                        : 'hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium truncate">{formatDisplayName(item.name)}</p>
+                      <p className="text-xs text-gray-500 truncate">{item.email}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      {item.role && (
+                        <Badge variant="outline" className="text-[10px] capitalize">
+                          {item.role}
+                        </Badge>
+                      )}
+                      <span
+                        className={`w-4 h-4 rounded border flex items-center justify-center ${
+                          checked
+                            ? 'bg-primary-600 border-primary-600 text-white'
+                            : 'border-gray-300 dark:border-gray-600'
+                        }`}
+                      >
+                        {checked && <Check className="w-3 h-3" />}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function PlatformStatistics() {
   const [statistics, setStatistics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [dateRange, setDateRange] = useState({ startDate: '', endDate: '' });
+  const [selectedUserIds, setSelectedUserIds] = useState([]);
+  const [selectedHostIds, setSelectedHostIds] = useState([]);
 
-  useEffect(() => {
-    fetchStatistics();
-  }, [dateRange.startDate, dateRange.endDate]);
-
-  const fetchStatistics = async () => {
+  const fetchStatistics = useCallback(async () => {
     setLoading(true);
     try {
       const params = {};
       if (dateRange.startDate) params.startDate = dateRange.startDate;
       if (dateRange.endDate) params.endDate = dateRange.endDate;
+      if (selectedUserIds.length > 0) params.userIds = selectedUserIds.join(',');
+      if (selectedHostIds.length > 0) params.hostIds = selectedHostIds.join(',');
 
       const response = await adminApi.getStatistics(params);
       setStatistics(response.data.data);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load statistics');
     } finally {
       setLoading(false);
     }
+  }, [dateRange.startDate, dateRange.endDate, selectedUserIds, selectedHostIds]);
+
+  useEffect(() => {
+    fetchStatistics();
+  }, [fetchStatistics]);
+
+  const clearAllFilters = () => {
+    setSelectedUserIds([]);
+    setSelectedHostIds([]);
+    setDateRange({ startDate: '', endDate: '' });
   };
 
   const handleExportReport = () => {
@@ -46,14 +200,34 @@ export default function PlatformStatistics() {
     toast.success('Platform statistics exported!');
   };
 
-  if (loading) {
+  const handleExportCsv = () => {
+    if (!statistics) return;
+    const rows = [
+      ['Metric Type', 'Label', 'Count', 'Extra'],
+      ...(statistics.selectedUsers || []).map((u) => ['Selected User', `"${formatDisplayName(u.name)}"`, 1, u.role]),
+      ...(statistics.topSubjects || []).map((s) => ['Subject', `"${s._id}"`, s.quizCount, '']),
+      ...(statistics.topCategories || []).map((c) => ['Category', `"${c._id}"`, c.quizCount, '']),
+      ...(statistics.activeHosts || []).map((h) => ['Selected Host', `"${formatDisplayName(h.name)}"`, h.quizCount, `${h.publishedQuizCount} published`]),
+      ...(statistics.problemQuestions || []).map((q) => ['Problem Question', `"${(q.questionText || '').replace(/"/g, '""')}"`, q.attempts, `${q.accuracy}% accuracy`]),
+    ];
+    const blob = new Blob([rows.map((r) => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'quizify-platform-statistics.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('Platform statistics CSV exported!');
+  };
+
+  if (loading && !statistics) {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-display font-bold text-gray-900">Platform Statistics</h1>
+          <h1 className="text-2xl font-display font-bold text-gray-900 dark:text-gray-100">Platform Statistics</h1>
         </div>
         <div className="grid lg:grid-cols-2 gap-6">
-          {[1, 2, 3, 4].map(i => (
+          {[1, 2, 3, 4].map((i) => (
             <Card key={i} className="animate-pulse h-80" />
           ))}
         </div>
@@ -63,46 +237,175 @@ export default function PlatformStatistics() {
 
   if (!statistics) return null;
 
-  const { userGrowth, quizGrowth, attemptTrends, liveSessionTrends, topSubjects, topCategories, difficultyDistribution, activeHosts } = statistics;
+  const {
+    filterOptions = { users: [], hosts: [] },
+    selectedUsers = [],
+    userGrowth = [],
+    quizGrowth = [],
+    attemptTrends = [],
+    activeLiveSessionsCount = 0,
+    liveSessionTrends = [],
+    topSubjects = [],
+    topCategories = [],
+    difficultyDistribution = [],
+    activeHosts = [],
+    problemQuestions = [],
+  } = statistics;
+
+  const hasAccountSelection = selectedUserIds.length > 0 || selectedHostIds.length > 0;
+  const hasHostSelection = selectedHostIds.length > 0;
+  const hasAnyFilter = hasAccountSelection || dateRange.startDate || dateRange.endDate;
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-display font-bold text-gray-900">Platform Statistics</h1>
-          <p className="text-gray-600 mt-1">Detailed platform analytics and trends</p>
+          <h1 className="text-2xl font-display font-bold text-gray-900 dark:text-gray-100">Platform Statistics</h1>
+          <p className="text-gray-600 dark:text-gray-400 mt-1">
+            Filter analytics by selected users, hosts, and date range
+          </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={handleExportCsv} leftIcon={<Download className="w-4 h-4" />}>
+            Export CSV
+          </Button>
+          <Button variant="outline" onClick={handleExportReport} leftIcon={<Download className="w-4 h-4" />}>
+            Export JSON
+          </Button>
+        </div>
+      </div>
+
+      {/* Filters Bar */}
+      <Card className="p-4 !overflow-visible relative z-30">
+        <div className="flex flex-wrap items-center gap-3">
+          <MultiSelectPicker
+            label="Filter Users"
+            items={filterOptions.users || []}
+            selectedIds={selectedUserIds}
+            onChange={setSelectedUserIds}
+            icon={Users}
+          />
+          <MultiSelectPicker
+            label="Filter Hosts"
+            items={filterOptions.hosts || []}
+            selectedIds={selectedHostIds}
+            onChange={setSelectedHostIds}
+            icon={Shield}
+          />
           <div className="flex items-center gap-2">
             <input
               type="date"
               value={dateRange.startDate}
-              onChange={(e) => setDateRange(prev => ({ ...prev, startDate: e.target.value }))}
-              className="input w-40"
+              onChange={(e) => setDateRange((prev) => ({ ...prev, startDate: e.target.value }))}
+              className="input w-36 text-sm"
+              aria-label="Start date"
             />
             <span className="text-gray-400">to</span>
             <input
               type="date"
               value={dateRange.endDate}
-              onChange={(e) => setDateRange(prev => ({ ...prev, endDate: e.target.value }))}
-              className="input w-40"
+              onChange={(e) => setDateRange((prev) => ({ ...prev, endDate: e.target.value }))}
+              className="input w-36 text-sm"
+              aria-label="End date"
             />
           </div>
-          <Button variant="outline" onClick={handleExportReport} leftIcon={<Download className="w-4 h-4" />}>
-            Export Report
-          </Button>
+          {hasAnyFilter && (
+            <Button variant="ghost" size="sm" onClick={clearAllFilters} leftIcon={<X className="w-4 h-4" />}>
+              Clear Filters
+            </Button>
+          )}
         </div>
-      </div>
+      </Card>
 
-      {/* Growth Charts */}
+      {/* Selected Users Table */}
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 className="section-title">Selected Users ({selectedUsers.length})</h2>
+            <p className="text-sm text-gray-500">Showing only users currently selected in the filters above</p>
+          </div>
+          {hasHostSelection && <Badge variant="secondary">{activeHosts.length} Selected Host(s)</Badge>}
+        </div>
+
+        {!hasAccountSelection ? (
+          <div className="empty-state py-8">
+            <Users className="empty-state-icon" />
+            <h3 className="empty-state-title">No users selected</h3>
+            <p className="empty-state-description">
+              Use &quot;Filter Users&quot; or &quot;Filter Hosts&quot; above to inspect selected users, User Growth, and Quiz Attempts &amp; Scores.
+            </p>
+          </div>
+        ) : (
+          <Table>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>Account</Table.HeaderCell>
+                <Table.HeaderCell>Role</Table.HeaderCell>
+                <Table.HeaderCell>Status</Table.HeaderCell>
+                <Table.HeaderCell align="center">Quizzes (If Host)</Table.HeaderCell>
+                <Table.HeaderCell>Joined</Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body emptyMessage="No matching selected users or hosts" emptyColSpan={5}>
+              {selectedUsers.map((account) => {
+                const hostMetrics = activeHosts.find((h) => String(h._id) === String(account._id));
+                return (
+                  <Table.Row key={account._id}>
+                    <Table.Cell>
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-sm font-medium">
+                          {formatDisplayName(account.name).charAt(0)}
+                        </div>
+                        <div>
+                          <p className="font-medium text-gray-900 dark:text-gray-100">{formatDisplayName(account.name)}</p>
+                          <p className="text-xs text-gray-500">{account.email}</p>
+                        </div>
+                      </div>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <Badge variant={account.role === 'admin' ? 'error' : account.role === 'host' ? 'secondary' : 'primary'}>
+                        {account.role}
+                      </Badge>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <Badge variant={account.isActive ? 'success' : 'error'}>
+                        {account.isActive ? 'Active' : 'Inactive'}
+                      </Badge>
+                    </Table.Cell>
+                    <Table.Cell align="center">
+                      {hostMetrics ? (
+                        <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                          {hostMetrics.quizCount} ({hostMetrics.publishedQuizCount} pub)
+                        </span>
+                      ) : (
+                        <span className="text-xs text-gray-400">—</span>
+                      )}
+                    </Table.Cell>
+                    <Table.Cell>
+                      <span className="text-sm text-gray-600 dark:text-gray-400">{getTimeAgo(account.createdAt)}</span>
+                    </Table.Cell>
+                  </Table.Row>
+                );
+              })}
+            </Table.Body>
+          </Table>
+        )}
+      </Card>
+
+      {/* User Growth & Quiz Attempts and Scores (only for selected users) */}
       <div className="grid lg:grid-cols-2 gap-6">
         <Card>
-          <h2 className="section-title mb-4">User Growth</h2>
-          {userGrowth?.length > 0 ? (
+          <h2 className="section-title mb-4">User Growth (Selected Users)</h2>
+          {!hasAccountSelection ? (
+            <div className="empty-state h-[300px]">
+              <Users className="empty-state-icon" />
+              <h3 className="empty-state-title">Select users or hosts to view User Growth</h3>
+            </div>
+          ) : userGrowth?.length > 0 ? (
             <Chart
               type="line"
-              data={userGrowth.map(u => ({ month: u._id, users: u.count }))}
+              data={userGrowth.map((u) => ({ month: u._id, users: u.count }))}
               xKey="month"
               yKeys={['users']}
               height={300}
@@ -114,41 +417,22 @@ export default function PlatformStatistics() {
           ) : (
             <div className="empty-state h-[300px]">
               <Users className="empty-state-icon" />
-              <h3 className="empty-state-title">No user growth data</h3>
+              <h3 className="empty-state-title">No growth data for selected accounts</h3>
             </div>
           )}
         </Card>
 
         <Card>
-          <h2 className="section-title mb-4">Quiz Creation</h2>
-          {quizGrowth?.length > 0 ? (
-            <Chart
-              type="line"
-              data={quizGrowth.map(q => ({ month: q._id, quizzes: q.count }))}
-              xKey="month"
-              yKeys={['quizzes']}
-              height={300}
-              colors={['#a855f7']}
-              curveType="natural"
-              showGrid
-              showTooltip
-            />
-          ) : (
+          <h2 className="section-title mb-4">Quiz Attempts &amp; Scores (Selected Users)</h2>
+          {!hasAccountSelection ? (
             <div className="empty-state h-[300px]">
-              <BookOpen className="empty-state-icon" />
-              <h3 className="empty-state-title">No quiz creation data</h3>
+              <Award className="empty-state-icon" />
+              <h3 className="empty-state-title">Select users or hosts to view Attempts &amp; Scores</h3>
             </div>
-          )}
-        </Card>
-      </div>
-
-      <div className="grid lg:grid-cols-2 gap-6">
-        <Card>
-          <h2 className="section-title mb-4">Quiz Attempts & Scores</h2>
-          {attemptTrends?.length > 0 ? (
+          ) : attemptTrends?.length > 0 ? (
             <Chart
               type="line"
-              data={attemptTrends.map(a => ({
+              data={attemptTrends.map((a) => ({
                 month: a._id,
                 attempts: a.count,
                 avgScore: Math.round(a.avgScore || 0),
@@ -165,32 +449,66 @@ export default function PlatformStatistics() {
           ) : (
             <div className="empty-state h-[300px]">
               <Award className="empty-state-icon" />
-              <h3 className="empty-state-title">No attempt data</h3>
-            </div>
-          )}
-        </Card>
-
-        <Card>
-          <h2 className="section-title mb-4">Live Sessions</h2>
-          {liveSessionTrends?.length > 0 ? (
-            <Chart
-              type="bar"
-              data={liveSessionTrends.map(l => ({ month: l._id, sessions: l.count }))}
-              xKey="month"
-              yKeys={['sessions']}
-              height={300}
-              colors={['#ef4444']}
-              showGrid
-              showTooltip
-            />
-          ) : (
-            <div className="empty-state h-[300px]">
-              <Zap className="empty-state-icon" />
-              <h3 className="empty-state-title">No live session data</h3>
+              <h3 className="empty-state-title">No completed attempts for selected accounts</h3>
             </div>
           )}
         </Card>
       </div>
+
+      {/* Conditional Cards: Quiz Creation (ONLY for selected hosts) & Live Sessions (ONLY when a live session is active) */}
+      {(hasHostSelection || activeLiveSessionsCount > 0) && (
+        <div className={`grid gap-6 ${hasHostSelection && activeLiveSessionsCount > 0 ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
+          {hasHostSelection && (
+            <Card>
+              <h2 className="section-title mb-4">Quiz Creation (Selected Hosts)</h2>
+              {quizGrowth?.length > 0 ? (
+                <Chart
+                  type="line"
+                  data={quizGrowth.map((q) => ({ month: q._id, quizzes: q.count }))}
+                  xKey="month"
+                  yKeys={['quizzes']}
+                  height={300}
+                  colors={['#a855f7']}
+                  curveType="natural"
+                  showGrid
+                  showTooltip
+                />
+              ) : (
+                <div className="empty-state h-[300px]">
+                  <BookOpen className="empty-state-icon" />
+                  <h3 className="empty-state-title">No quizzes created by selected hosts in this range</h3>
+                </div>
+              )}
+            </Card>
+          )}
+
+          {activeLiveSessionsCount > 0 && (
+            <Card>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="section-title">Active Live Sessions</h2>
+                <Badge variant="success">{activeLiveSessionsCount} Active Now</Badge>
+              </div>
+              {liveSessionTrends?.length > 0 ? (
+                <Chart
+                  type="bar"
+                  data={liveSessionTrends.map((l) => ({ month: l._id, sessions: l.count }))}
+                  xKey="month"
+                  yKeys={['sessions']}
+                  height={300}
+                  colors={['#ef4444']}
+                  showGrid
+                  showTooltip
+                />
+              ) : (
+                <div className="empty-state h-[300px]">
+                  <Zap className="empty-state-icon" />
+                  <h3 className="empty-state-title">No active live session trend data in date range</h3>
+                </div>
+              )}
+            </Card>
+          )}
+        </div>
+      )}
 
       {/* Distribution Charts */}
       <div className="grid lg:grid-cols-3 gap-6">
@@ -199,16 +517,16 @@ export default function PlatformStatistics() {
           {topSubjects?.length > 0 ? (
             <Chart
               type="bar"
-              data={topSubjects.slice(0, 10).map(s => ({ subject: s._id, count: s.quizCount }))}
+              data={topSubjects.slice(0, 10).map((s) => ({ subject: s._id, count: s.quizCount }))}
               xKey="subject"
               yKeys={['count']}
-              height={300}
+              height={320}
               colors={['#6366f1']}
               showGrid
               showTooltip
             />
           ) : (
-            <div className="empty-state h-[300px]">
+            <div className="empty-state h-[320px]">
               <BookOpen className="empty-state-icon" />
               <h3 className="empty-state-title">No subject data</h3>
             </div>
@@ -220,16 +538,16 @@ export default function PlatformStatistics() {
           {topCategories?.length > 0 ? (
             <Chart
               type="pie"
-              data={topCategories.slice(0, 8).map(c => ({ category: c._id, count: c.quizCount }))}
+              data={topCategories.slice(0, 8).map((c) => ({ category: c._id, count: c.quizCount }))}
               xKey="category"
               yKeys={['count']}
-              height={300}
+              height={320}
               colors={['#6366f1', '#a855f7', '#22c55e', '#f59e0b', '#ef4444', '#06b6d4', '#ec4899', '#84cc16']}
               showLegend
               showTooltip
             />
           ) : (
-            <div className="empty-state h-[300px]">
+            <div className="empty-state h-[320px]">
               <Target className="empty-state-icon" />
               <h3 className="empty-state-title">No category data</h3>
             </div>
@@ -241,16 +559,19 @@ export default function PlatformStatistics() {
           {difficultyDistribution?.length > 0 ? (
             <Chart
               type="pie"
-              data={difficultyDistribution.map(d => ({ difficulty: d._id, count: d.count }))}
+              data={difficultyDistribution.map((d) => ({
+                difficulty: formatDisplayName(d._id),
+                count: d.count,
+              }))}
               xKey="difficulty"
               yKeys={['count']}
-              height={300}
+              height={320}
               colors={['#22c55e', '#f59e0b', '#ef4444']}
               showLegend
               showTooltip
             />
           ) : (
-            <div className="empty-state h-[300px]">
+            <div className="empty-state h-[320px]">
               <Award className="empty-state-icon" />
               <h3 className="empty-state-title">No difficulty data</h3>
             </div>
@@ -258,38 +579,85 @@ export default function PlatformStatistics() {
         </Card>
       </div>
 
-      {/* Active Hosts Table */}
+      {/* Selected Hosts Summary Table */}
+      {hasHostSelection && (
+        <Card>
+          <h2 className="section-title mb-4">Selected Hosts Summary</h2>
+          <Table>
+            <Table.Header>
+              <Table.Row>
+                <Table.HeaderCell>Host</Table.HeaderCell>
+                <Table.HeaderCell>Email</Table.HeaderCell>
+                <Table.HeaderCell align="center">Total Quizzes</Table.HeaderCell>
+                <Table.HeaderCell align="center">Published</Table.HeaderCell>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body emptyMessage="No hosts selected" emptyColSpan={4}>
+              {activeHosts.map((host) => (
+                <Table.Row key={host._id}>
+                  <Table.Cell>
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-secondary-100 text-secondary-600 flex items-center justify-center font-medium text-sm">
+                        {formatDisplayName(host.name).charAt(0)}
+                      </div>
+                      <p className="font-medium text-gray-900 dark:text-gray-100">{formatDisplayName(host.name)}</p>
+                    </div>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <p className="text-gray-600 dark:text-gray-400">{host.email}</p>
+                  </Table.Cell>
+                  <Table.Cell align="center">
+                    <span className="font-semibold text-gray-900 dark:text-gray-100">{host.quizCount || 0}</span>
+                  </Table.Cell>
+                  <Table.Cell align="center">
+                    <Badge variant={host.publishedQuizCount > 0 ? 'success' : 'warning'}>
+                      {host.publishedQuizCount || 0}
+                    </Badge>
+                  </Table.Cell>
+                </Table.Row>
+              ))}
+            </Table.Body>
+          </Table>
+        </Card>
+      )}
+
+      {/* Problem Questions (Lowest Accuracy) */}
       <Card>
-        <h2 className="section-title mb-4">Most Active Hosts</h2>
+        <div className="mb-4">
+          <h2 className="section-title">Problem Questions (Lowest Accuracy)</h2>
+          <p className="text-sm text-gray-500">Questions with the lowest student accuracy across completed quizzes</p>
+        </div>
         <Table>
           <Table.Header>
             <Table.Row>
-              <Table.HeaderCell>Host</Table.HeaderCell>
-              <Table.HeaderCell>Email</Table.HeaderCell>
-              <Table.HeaderCell align="center">Total Quizzes</Table.HeaderCell>
-              <Table.HeaderCell align="center">Published</Table.HeaderCell>
+              <Table.HeaderCell>Question</Table.HeaderCell>
+              <Table.HeaderCell>Quiz / Subject</Table.HeaderCell>
+              <Table.HeaderCell align="center">Difficulty</Table.HeaderCell>
+              <Table.HeaderCell align="center">Attempts</Table.HeaderCell>
+              <Table.HeaderCell align="center">Accuracy</Table.HeaderCell>
             </Table.Row>
           </Table.Header>
-          <Table.Body emptyMessage="No active hosts" emptyColSpan={4}>
-            {activeHosts?.map((host, index) => (
-              <Table.Row key={index}>
+          <Table.Body emptyMessage="No completed question attempts recorded yet" emptyColSpan={5}>
+            {(problemQuestions || []).map((item) => (
+              <Table.Row key={item.questionId}>
                 <Table.Cell>
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-secondary-100 text-secondary-600 flex items-center justify-center font-medium text-sm">
-                      {host.name?.charAt(0)?.toUpperCase()}
-                    </div>
-                    <p className="font-medium text-gray-900">{host.name}</p>
-                  </div>
+                  <p className="font-medium text-gray-900 dark:text-gray-100 max-w-md truncate">{item.questionText}</p>
                 </Table.Cell>
                 <Table.Cell>
-                  <p className="text-gray-600">{host.email}</p>
+                  <p className="text-sm text-gray-900 dark:text-gray-100">{item.quizTitle || 'Quiz'}</p>
+                  <p className="text-xs text-gray-500">{item.subject || '-'}</p>
                 </Table.Cell>
                 <Table.Cell align="center">
-                  <span className="font-semibold text-gray-900">{host.quizCount || 0}</span>
+                  <Badge variant={item.difficulty === 'easy' ? 'success' : item.difficulty === 'hard' ? 'error' : 'warning'}>
+                    {item.difficulty || 'medium'}
+                  </Badge>
                 </Table.Cell>
                 <Table.Cell align="center">
-                  <Badge variant={host.publishedQuizCount > 0 ? 'success' : 'warning'}>
-                    {host.publishedQuizCount || 0}
+                  <span className="font-mono text-gray-700 dark:text-gray-300">{item.attempts}</span>
+                </Table.Cell>
+                <Table.Cell align="center">
+                  <Badge variant={item.accuracy >= 70 ? 'success' : item.accuracy >= 40 ? 'warning' : 'error'}>
+                    {item.accuracy}%
                   </Badge>
                 </Table.Cell>
               </Table.Row>

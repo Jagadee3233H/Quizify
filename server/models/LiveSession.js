@@ -96,8 +96,17 @@ const liveSessionSchema = new mongoose.Schema({
   startedAt: {
     type: Date,
   },
+  lastActivityAt: {
+    type: Date,
+    default: Date.now,
+  },
   endedAt: {
     type: Date,
+  },
+  endedReason: {
+    type: String,
+    enum: ['manual', 'completed', 'inactivity', null],
+    default: null,
   },
   settings: {
     type: liveSessionSettingsSchema,

@@ -7,6 +7,7 @@ import Button from '../ui/Button';
 import Avatar from '../ui/Avatar';
 import Badge from '../ui/Badge';
 import toast from '../ui/Toast';
+import { formatDisplayName } from '../../utils/helpers';
 
 const Header = ({ variant = 'default', onSidebarOpen }) => {
   const { user, logout, isAuthenticated } = useAuth();
@@ -37,7 +38,7 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
     user?.role === 'host'
       ? '/host/profile'
       : user?.role === 'admin'
-      ? '/admin'
+      ? '/admin/profile'
       : '/profile';
 
   const navigation = [
@@ -49,7 +50,10 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
     { name: 'My Quizzes', href: '/host/quizzes', roles: ['host'] },
     { name: 'Create Quiz', href: '/host/quizzes/create', roles: ['host'] },
     { name: 'Live Quiz', href: '/host/live', roles: ['host'] },
-    { name: 'Admin', href: '/admin', roles: ['admin'] },
+    { name: 'Users', href: '/admin/users', roles: ['admin'] },
+    { name: 'Quizzes', href: '/admin/quizzes', roles: ['admin'] },
+    { name: 'Attempts', href: '/admin/attempts', roles: ['admin'] },
+    { name: 'Statistics', href: '/admin/statistics', roles: ['admin'] },
   ];
 
   const userNavItems = navigation.filter(item =>
@@ -115,15 +119,15 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
                   aria-expanded={userMenuOpen}
                   aria-haspopup="true"
                 >
-                  <Avatar name={user?.name} src={user?.profileImage} size="sm" />
-                  <span className="hidden sm:block text-sm font-medium text-gray-700 dark:text-gray-200">{user?.name}</span>
+                  <Avatar name={formatDisplayName(user?.name)} src={user?.profileImage} size="sm" />
+                  <span className="hidden sm:block text-sm font-medium text-gray-700 dark:text-gray-200">{formatDisplayName(user?.name)}</span>
                   <ChevronDown className="w-4 h-4 text-gray-400" />
                 </button>
 
                 {userMenuOpen && (
                   <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-gray-900 rounded-xl shadow-lg border border-gray-100 dark:border-gray-800 py-1 z-50 animate-scale-in">
                     <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800">
-                      <p className="font-medium text-gray-900 dark:text-white">{user?.name}</p>
+                      <p className="font-medium text-gray-900 dark:text-white">{formatDisplayName(user?.name)}</p>
                       <p className="text-sm text-gray-500 dark:text-gray-400">{user?.email}</p>
                       <Badge variant="outlinePrimary" className="mt-1">{user?.role}</Badge>
                     </div>

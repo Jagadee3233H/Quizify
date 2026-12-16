@@ -5,6 +5,7 @@ import {
   truncate,
   getInitials,
   formatNumber,
+  formatDisplayName,
 } from '../../src/utils/helpers';
 import { getDashboardRoute, getRedirectAfterLogin } from '../../src/routes/roleGuards';
 import { generateQrMatrix } from '../../src/components/ui/QrCode';
@@ -69,5 +70,12 @@ describe('QR Code Generator', () => {
     // Bottom-left finder bottom-left corner dark
     expect(matrix[n - 1][0]).toBe(1);
     expect(matrix[n - 4][3]).toBe(1);
+  });
+
+  test('formatDisplayName capitalizes first letter of each word and falls back when empty', () => {
+    expect(formatDisplayName('ram')).toBe('Ram');
+    expect(formatDisplayName('  john doe  ')).toBe('John Doe');
+    expect(formatDisplayName('hemanth Kumar')).toBe('Hemanth Kumar');
+    expect(formatDisplayName('', 'Student')).toBe('Student');
   });
 });

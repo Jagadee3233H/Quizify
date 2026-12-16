@@ -111,3 +111,25 @@ export const getColorFromString = (str) => {
   }
   return colors[Math.abs(hash) % colors.length];
 };
+
+/**
+ * Validate manually entered quiz subject to match server length bounds (2-100 trimmed chars).
+ */
+export const validateQuizSubject = (value) => {
+  const trimmed = (value || '').trim();
+  if (trimmed.length < 2) return 'Subject must be at least 2 characters';
+  if (trimmed.length > 100) return 'Subject cannot exceed 100 characters';
+  return true;
+};
+
+/**
+ * Capitalizes the first letter of each word in a username or display name.
+ */
+export const formatDisplayName = (name, fallback = '') => {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  if (!trimmed) return fallback;
+  return trimmed
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+};

@@ -5,7 +5,7 @@ import LiveParticipant from '../models/LiveParticipant.js';
 import ApiError from '../utils/ApiError.js';
 import ApiResponse from '../utils/ApiResponse.js';
 import asyncHandler from '../utils/asyncHandler.js';
-import { shuffleArray, generateFunGuestName } from '../utils/helpers.js';
+import { shuffleArray, generateFunGuestName, formatDisplayName } from '../utils/helpers.js';
 import {
   getIO,
   emitQuestion,
@@ -73,6 +73,7 @@ export const createLiveSession = asyncHandler(async (req, res) => {
     mode,
     questionTimeLimit,
     questionOrder,
+    lastActivityAt: new Date(),
     settings: effectiveSettings,
   });
 
@@ -105,9 +106,10 @@ export const joinLiveSession = asyncHandler(async (req, res) => {
 
   let participant;
 
-  const enteredName = guestName?.trim()
+  const rawEntered = guestName?.trim()
     ? guestName.trim()
     : (session.settings?.useNameFactory ? generateFunGuestName() : '');
+  const enteredName = formatDisplayName(rawEntered);
 
   if (effectiveUserId) {
     if (enteredName && enteredName.length >= 2) {
@@ -179,7 +181,11 @@ export const joinLiveSession = asyncHandler(async (req, res) => {
   }
 
   const participantCount = await LiveParticipant.countDocuments({ sessionId: session._id });
-  const displayName = participant.guestName || participant.userId?.name || 'Anonymous';
+  session.lastActivityAt = new Date();
+  if (typeof session.save === 'function') {
+    await session.save();
+  }
+  const displayName = formatDisplayName(participant.guestName || participant.userId?.name, 'Anonymous');
   const isGuest = !participant.userId;
 
   try {
@@ -254,6 +260,8 @@ const formatSessionResponse = async (session) => {
     accessPolicy: session.accessPolicy,
     questionTimeLimit: session.questionTimeLimit,
     currentQuestionIndex: session.currentQuestionIndex,
+    lastActivityAt: session.lastActivityAt,
+    endedReason: session.endedReason || null,
   };
 };
 
@@ -360,6 +368,7 @@ export const startLiveSession = asyncHandler(async (req, res) => {
   session.currentQuestionIndex = 0;
   session.questionStartTime = new Date();
   session.startedAt = new Date();
+  session.lastActivityAt = new Date();
   await session.save();
 
   const isStudentPaced = session.mode === 'classic' || session.mode === 'test';
@@ -491,6 +500,7 @@ export const resumeLiveSession = asyncHandler(async (req, res) => {
 
   session.status = 'active';
   session.questionStartTime = new Date();
+  session.lastActivityAt = new Date();
   await session.save();
 
   try {
@@ -527,10 +537,11 @@ export const endLiveSession = asyncHandler(async (req, res) => {
 
   let leaderboard = [];
   try {
-    leaderboard = await endSession(sessionId);
+    leaderboard = await endSession(sessionId, { reason: 'manual' });
   } catch {
     session.status = 'ended';
     session.endedAt = new Date();
+    session.endedReason = 'manual';
     await session.save();
     leaderboard = await getLeaderboardData(sessionId);
   }
@@ -620,9 +631,9 @@ export const getParticipants = asyncHandler(async (req, res) => {
 
   const formatted = participants.map(p => ({
     _id: p._id,
-    userId: p.userId ? { _id: p.userId._id, name: p.userId.name } : null,
-    guestName: p.guestName,
-    displayName: p.guestName || p.userId?.name || 'Anonymous',
+    userId: p.userId ? { _id: p.userId._id, name: formatDisplayName(p.userId.name) } : null,
+    guestName: formatDisplayName(p.guestName),
+    displayName: formatDisplayName(p.guestName || p.userId?.name, 'Anonymous'),
     isGuest: !p.userId,
     isConnected: p.isConnected,
     score: p.score,
@@ -793,13 +804,18 @@ export const submitLiveAnswer = asyncHandler(async (req, res) => {
 
   await participant.save();
 
+  session.lastActivityAt = new Date();
+  if (typeof session.save === 'function') {
+    await session.save();
+  }
+
   try {
     const io = getIO();
     io.to(`session:${sessionId}`).emit('answer-received', {
       participantId: participant._id,
       questionIndex,
       isCorrect,
-      displayName: participant.guestName || participant.userId?.name || 'Anonymous',
+      displayName: formatDisplayName(participant.guestName || participant.userId?.name, 'Anonymous'),
     });
 
     const leaderboard = await getLeaderboardData(sessionId);
