@@ -1,6 +1,84 @@
 import axios from 'axios';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const SLOW_NETWORK_THRESHOLD_MS = 1200;
+
+const networkListeners = new Set();
+let pendingCount = 0;
+let slowTimer = null;
+let hideTimer = null;
+
+const isSlowEffectiveType = () => {
+  if (typeof navigator === 'undefined') return false;
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  return conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g';
+};
+
+let networkState = {
+  isSlow: false,
+  isOffline: typeof navigator !== 'undefined' ? navigator.onLine === false : false,
+  pendingCount: 0,
+};
+
+const emitNetworkState = (patch) => {
+  networkState = { ...networkState, ...patch, pendingCount };
+  networkListeners.forEach((listener) => listener(networkState));
+};
+
+const onRequestStart = () => {
+  pendingCount += 1;
+  if (hideTimer) {
+    clearTimeout(hideTimer);
+    hideTimer = null;
+  }
+
+  if (isSlowEffectiveType()) {
+    emitNetworkState({ isSlow: true });
+    return;
+  }
+
+  if (!slowTimer && !networkState.isSlow) {
+    slowTimer = setTimeout(() => {
+      slowTimer = null;
+      if (pendingCount > 0) {
+        emitNetworkState({ isSlow: true });
+      }
+    }, SLOW_NETWORK_THRESHOLD_MS);
+  }
+};
+
+const onRequestEnd = () => {
+  pendingCount = Math.max(0, pendingCount - 1);
+  if (pendingCount === 0) {
+    if (slowTimer) {
+      clearTimeout(slowTimer);
+      slowTimer = null;
+    }
+    if (networkState.isSlow) {
+      hideTimer = setTimeout(() => {
+        hideTimer = null;
+        if (pendingCount === 0) {
+          emitNetworkState({ isSlow: false });
+        }
+      }, 250);
+    } else {
+      emitNetworkState({ isSlow: false });
+    }
+  }
+};
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('offline', () => emitNetworkState({ isOffline: true }));
+  window.addEventListener('online', () => emitNetworkState({ isOffline: false }));
+}
+
+export const getNetworkStatus = () => networkState;
+
+export const subscribeNetworkStatus = (listener) => {
+  networkListeners.add(listener);
+  listener(networkState);
+  return () => networkListeners.delete(listener);
+};
 
 const parseCookieValue = (name) => {
   const cookie = document.cookie
@@ -28,6 +106,7 @@ const api = axios.create({
 // Request interceptor - prefers cookie, falls back to localStorage for backward compatibility
 api.interceptors.request.use(
   (config) => {
+    onRequestStart();
     // Try cookie first (persists across dev server restarts)
     const cookieToken = getCookieToken();
     // Fallback to localStorage for backward compatibility
@@ -39,13 +118,20 @@ api.interceptors.request.use(
     }
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => {
+    onRequestEnd();
+    return Promise.reject(error);
+  }
 );
 
 // Response interceptor
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    onRequestEnd();
+    return response;
+  },
   async (error) => {
+    onRequestEnd();
     const originalRequest = error.config;
 
     const requestUrl = originalRequest?.url || '';

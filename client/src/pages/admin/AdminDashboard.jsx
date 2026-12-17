@@ -70,23 +70,27 @@ export default function AdminDashboard() {
         <p className="text-gray-600 mt-1">Platform overview and statistics</p>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-4">
-        {stats.map((stat) => (
-          <Card key={stat.key} hover>
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-500">{stat.label}</p>
-                <p className="text-3xl font-bold text-gray-900 mt-1 flex items-baseline gap-1">
-                  {dashboardData[stat.key] ?? 0}
-                  {stat.suffix && <span className="text-2xl">{stat.suffix}</span>}
-                </p>
-              </div>
-              <div className={`w-12 h-12 rounded-xl bg-${stat.color}-100 text-${stat.color}-600 flex items-center justify-center`}>
-                <stat.icon className="w-6 h-6" />
-              </div>
-            </div>
-          </Card>
+      {/* Stats Grid (4 on top, 4 below) */}
+      <div className="space-y-4">
+        {[stats.slice(0, 4), stats.slice(4, 8)].map((group, groupIdx) => (
+          <div key={groupIdx} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {group.map((stat) => (
+              <Card key={stat.key} hover>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">{stat.label}</p>
+                    <p className="text-3xl font-bold text-gray-900 mt-1 flex items-baseline gap-1">
+                      {dashboardData[stat.key] ?? 0}
+                      {stat.suffix && <span className="text-2xl">{stat.suffix}</span>}
+                    </p>
+                  </div>
+                  <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#160C0F] flex items-center justify-center">
+                    <stat.icon className="w-6 h-6 text-[#8F0417]" />
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
         ))}
       </div>
 
@@ -105,7 +109,7 @@ export default function AdminDashboard() {
               xKey="month"
               yKeys={['users']}
               height={300}
-              colors={['#6366f1']}
+              colors={['#E11D3A']}
               curveType="natural"
               showGrid
               showTooltip
@@ -123,41 +127,41 @@ export default function AdminDashboard() {
           <Card>
             <h2 className="section-title mb-4">Platform Health</h2>
             <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 rounded-xl bg-gray-50">
+              <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-[#160C0F]">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-success-100 text-success-600 flex items-center justify-center">
                     <CheckCircle className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="font-medium text-gray-900">API Status</p>
-                    <p className="text-sm text-gray-500">Operational</p>
+                    <p className="font-medium text-gray-900 dark:text-white">API Status</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">Operational</p>
                   </div>
                 </div>
-                <Badge variant="success">Healthy</Badge>
+                <Badge variant="outline" className="text-sm">Healthy</Badge>
               </div>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-gray-50">
+              <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-[#160C0F]">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center">
                     <Zap className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="font-medium text-gray-900">Live Sessions</p>
-                    <p className="text-sm text-gray-500">{dashboardData.activeLiveSessions} active</p>
+                    <p className="font-medium text-gray-900 dark:text-white">Live Sessions</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{dashboardData.activeLiveSessions} active</p>
                   </div>
                 </div>
-                <Badge variant="primary">{dashboardData.activeLiveSessions}</Badge>
+                <Badge variant="outline" className="text-sm">4</Badge>
               </div>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-gray-50">
+              <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-[#160C0F]">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-warning-100 text-warning-600 flex items-center justify-center">
                     <TrendingUp className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="font-medium text-gray-900">Avg Quiz Score</p>
-                    <p className="text-sm text-gray-500">{dashboardData.averageScore}%</p>
+                    <p className="font-medium text-gray-900 dark:text-white">Avg Quiz Score</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{dashboardData.averageScore}%</p>
                   </div>
                 </div>
-                <Badge variant="warning">{dashboardData.averageScore}%</Badge>
+                <Badge variant="outline" className="text-sm">72%</Badge>
               </div>
             </div>
           </Card>

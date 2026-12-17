@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
-import { StudentLayout, HostLayout, AdminLayout, AuthLayout } from './components/layout/index.js';
+import { StudentLayout, HostLayout, AdminLayout, AuthLayout, PageTransition, RouteProgressBar } from './components/layout/index.js';
+import RefreshScreen, { RefreshLogo } from './components/ui/RefreshScreen';
 import ProtectedRoute from './routes/ProtectedRoute';
 import { roleGuards } from './routes/roleGuards';
 
@@ -58,31 +59,32 @@ function AppRoutes() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center">
-            <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-            </svg>
-          </div>
-          <p className="text-gray-600 dark:text-gray-300">Loading...</p>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4 animate-fade-in">
+          <RefreshLogo size="lg" label="Loading Quizify" />
+          <p className="text-gray-700 dark:text-gray-200 font-medium">Loading Quizify...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <Routes>
-      {/* Public Routes */}
-      <Route path="/" element={<Landing />} />
-      <Route
-        path="/home"
-        element={
-          <ProtectedRoute allowedRoles={roleGuards.all}>
-            <Home />
-          </ProtectedRoute>
-        }
-      />
+    <>
+      <RouteProgressBar />
+      <RefreshScreen />
+      <Routes>
+        {/* Public Routes */}
+        <Route path="/" element={<PageTransition><Landing /></PageTransition>} />
+        <Route
+          path="/home"
+          element={
+            <ProtectedRoute allowedRoles={roleGuards.all}>
+              <PageTransition>
+                <Home />
+              </PageTransition>
+            </ProtectedRoute>
+          }
+        />
 
       {/* Auth Layout Routes */}
       <Route element={<AuthLayout />}>
@@ -95,11 +97,11 @@ function AppRoutes() {
       </Route>
 
       {/* Live Quiz - Public Join */}
-      <Route path="/live/join" element={<JoinLiveSession />} />
-      <Route path="/live/join/:pin" element={<JoinLiveSession />} />
-      <Route path="/live/waiting/:sessionId" element={<LiveWaitingRoom />} />
-      <Route path="/live/quiz/:sessionId" element={<LiveQuizInterface />} />
-      <Route path="/live/result/:sessionId" element={<LiveResult />} />
+      <Route path="/live/join" element={<PageTransition><JoinLiveSession /></PageTransition>} />
+      <Route path="/live/join/:pin" element={<PageTransition><JoinLiveSession /></PageTransition>} />
+      <Route path="/live/waiting/:sessionId" element={<PageTransition><LiveWaitingRoom /></PageTransition>} />
+      <Route path="/live/quiz/:sessionId" element={<PageTransition><LiveQuizInterface /></PageTransition>} />
+      <Route path="/live/result/:sessionId" element={<PageTransition><LiveResult /></PageTransition>} />
 
       {/* Student Routes */}
       <Route
@@ -161,6 +163,7 @@ function AppRoutes() {
       <Route path="/unauthorized" element={<Navigate to="/" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }
 

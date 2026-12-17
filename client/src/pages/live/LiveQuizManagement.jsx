@@ -130,6 +130,7 @@ export default function LiveQuizManagement() {
     const unsubEnded = on('session-ended', (data) => {
       if (data.finalLeaderboard) setLeaderboard(data.finalLeaderboard);
       setSession((prev) => (prev ? { ...prev, status: 'ended', endedReason: data?.reason || prev.endedReason } : prev));
+      window.dispatchEvent(new CustomEvent('host-live-sessions-changed'));
       if (data?.message) {
         toast.info(data.message);
       }
@@ -194,6 +195,7 @@ export default function LiveQuizManagement() {
     try {
       const res = await liveApi.nextQuestion(sessionId);
       if (res.data.data?.status === 'ended') {
+        window.dispatchEvent(new CustomEvent('host-live-sessions-changed'));
         toast.success('Final question finished — session ended!');
       }
       await loadLiveState(false);
@@ -226,6 +228,7 @@ export default function LiveQuizManagement() {
     setActionBusy(true);
     try {
       await liveApi.endSession(sessionId);
+      window.dispatchEvent(new CustomEvent('host-live-sessions-changed'));
       toast.success('Live session ended');
       await loadLiveState(false);
     } catch (error) {

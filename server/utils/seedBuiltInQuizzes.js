@@ -31,7 +31,14 @@ async function ensureDefaultAdmin() {
   if (existingAdmin) return null;
 
   const byEmail = await User.findOne({ email: config.defaultAdminEmail });
-  if (byEmail) return byEmail;
+  if (byEmail) {
+    if (byEmail.role !== 'admin' || !byEmail.isActive) {
+      byEmail.role = 'admin';
+      byEmail.isActive = true;
+      await byEmail.save({ validateBeforeSave: false });
+    }
+    return byEmail;
+  }
 
   return User.create({
     name: config.defaultAdminName,

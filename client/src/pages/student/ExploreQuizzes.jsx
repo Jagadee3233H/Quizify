@@ -190,7 +190,7 @@ export default function ExploreQuizzes() {
       {loading ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {[1, 2, 3, 4, 5, 6].map(i => (
-            <Card key={i} className="animate-pulse">
+            <Card key={i}>
               <div className="h-32 bg-gray-200 rounded-xl mb-4" />
               <div className="h-4 bg-gray-200 rounded w-3/4 mb-2" />
               <div className="h-3 bg-gray-200 rounded w-1/2 mb-3" />
@@ -217,11 +217,11 @@ export default function ExploreQuizzes() {
         <>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {quizzes.map((quiz) => (
-              <Link key={quiz._id} to={`/quizzes/${quiz._id}`}>
-                <Card className="hover:shadow-card-hover transition-all duration-200 h-full flex flex-col">
+              <Link key={quiz._id} to={`/quizzes/${quiz._id}`} className="group block">
+                <Card hover className="h-full flex flex-col">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex-1">
-                      <Badge variant="primary" className="mb-2">{quiz.subject}</Badge>
+                      <Badge variant="outline" className="mb-2 px-2 text-sm">{quiz.subject}</Badge>
                       <h3 className="font-semibold text-gray-900 line-clamp-2">{quiz.title}</h3>
                     </div>
                     <Badge variant="outline">{quiz.difficulty}</Badge>
@@ -246,9 +246,9 @@ export default function ExploreQuizzes() {
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between pt-3 border-t border-gray-100">
+                  <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-800">
                     <span className="text-sm text-gray-500">By {formatDisplayName(quiz.createdBy?.name, 'Unknown')}</span>
-                    <span className="text-primary-600 font-medium text-sm">Start Quiz</span>
+                    <span className="text-[#8F0417] font-medium text-sm">Start Quiz</span>
                   </div>
                 </Card>
               </Link>

@@ -1,6 +1,14 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { flushSync } from 'react-dom';
 
 const ThemeContext = createContext(null);
+
+const applyThemeToDom = (nextTheme) => {
+  const root = window.document.documentElement;
+  root.classList.remove('light', 'dark');
+  root.classList.add(nextTheme);
+  localStorage.setItem('theme', nextTheme);
+};
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
@@ -10,15 +18,74 @@ export function ThemeProvider({ children }) {
     return 'light';
   });
 
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+
   useEffect(() => {
-    const root = window.document.documentElement;
-    root.classList.remove('light', 'dark');
-    root.classList.add(theme);
-    localStorage.setItem('theme', theme);
+    applyThemeToDom(theme);
   }, [theme]);
 
-  const toggleTheme = useCallback(() => {
-    setTheme(prev => prev === 'light' ? 'dark' : 'light');
+  const toggleTheme = useCallback((event) => {
+    const nextTheme = themeRef.current === 'light' ? 'dark' : 'light';
+
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      setTheme(nextTheme);
+      return;
+    }
+
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (typeof document.startViewTransition !== 'function' || prefersReducedMotion) {
+      setTheme(nextTheme);
+      return;
+    }
+
+    let x = window.innerWidth - 48;
+    let y = 32;
+    if (event?.currentTarget && typeof event.currentTarget.getBoundingClientRect === 'function') {
+      const rect = event.currentTarget.getBoundingClientRect();
+      x = rect.left + rect.width / 2;
+      y = rect.top + rect.height / 2;
+    } else if (typeof event?.clientX === 'number' && typeof event?.clientY === 'number') {
+      x = event.clientX;
+      y = event.clientY;
+    }
+
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    const root = window.document.documentElement;
+    root.classList.add('theme-transitioning');
+
+    const transition = document.startViewTransition(() => {
+      applyThemeToDom(nextTheme);
+      flushSync(() => {
+        setTheme(nextTheme);
+      });
+    });
+
+    transition.ready
+      .then(() => {
+        root.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 560,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          }
+        );
+      })
+      .catch(() => {});
+
+    transition.finished.finally(() => {
+      root.classList.remove('theme-transitioning');
+    });
   }, []);
 
   const value = {

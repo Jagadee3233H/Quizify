@@ -45,30 +45,29 @@ const stats = [
 
 export default function Landing() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900 transition-colors duration-200">
+    <div className="min-h-screen transition-colors duration-200">
       <Header />
       {/* Hero Section */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-5" />
+
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-32">
           <div className="text-center max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 text-sm font-medium mb-8 animate-fade-in">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium mb-8 shadow-sm">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-primary-500"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-gray-500"></span>
               </span>
               New: Live Quiz Competitions Now Available!
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-bold text-gray-900 dark:text-white mb-6 animate-slide-up">
-              Interactive Learning{' '}
-              <span className="gradient-text">Through Quizzes</span>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-bold text-gray-900 dark:text-white mb-6">
+              Interactive Learning Through Quizzes
             </h1>
-            <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-300 mb-10 max-w-2xl mx-auto animate-slide-up" style={{ animationDelay: '100ms' }}>
+            <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-300 mb-10 max-w-2xl mx-auto">
               Create engaging quizzes, host live competitions, track student performance, and make learning fun and interactive with Quizify.
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-slide-up" style={{ animationDelay: '200ms' }}>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link to="/register">
-                <Button size="lg" leftIcon={<ArrowRight className="w-5 h-5" />}>
+                <Button size="lg" className="relative" leftIcon={<ArrowRight className="w-5 h-5" />}>
                   Get Started Free
                 </Button>
               </Link>
@@ -86,11 +85,14 @@ export default function Landing() {
           </div>
 
           {/* Stats */}
-          <div className="mt-20 grid grid-cols-2 md:grid-cols-4 gap-8 animate-fade-in" style={{ animationDelay: '300ms' }}>
+          <div className="mt-20 grid grid-cols-2 md:grid-cols-4 gap-6">
             {stats.map((stat, index) => (
-              <div key={stat.label} className="text-center">
+              <div
+                key={stat.label}
+                className="text-center p-5 rounded-2xl bg-white dark:bg-[#160C0F] border border-gray-200 dark:border-gray-700 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:scale-[1.03]"
+              >
                 <div className="text-3xl sm:text-4xl font-display font-bold text-gray-900 dark:text-white mb-1">{stat.value}</div>
-                <div className="text-gray-600 dark:text-gray-400">{stat.label}</div>
+                <div className="text-gray-600 dark:text-gray-300 text-sm font-medium">{stat.label}</div>
               </div>
             ))}
           </div>
@@ -98,7 +100,7 @@ export default function Landing() {
       </section>
 
       {/* Features Section */}
-      <section className="py-20 sm:py-28 bg-white dark:bg-gray-900/60">
+      <section className="py-20 sm:py-28 bg-white/80 dark:bg-[#160C0F]/70 backdrop-blur-sm border-y border-primary-100/60 dark:border-primary-900/40">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <h2 className="text-3xl sm:text-4xl font-display font-bold text-gray-900 dark:text-white mb-4">
@@ -113,13 +115,14 @@ export default function Landing() {
             {features.map((feature, index) => (
               <div
                 key={feature.title}
-                className="card p-6 hover:shadow-card-hover transition-all duration-300 animate-fade-in"
-                style={{ animationDelay: `${index * 100}ms` }}
+                className="group relative card p-6 hover:shadow-card-hover hover:-translate-y-2 hover:border-primary-300/80 dark:hover:border-primary-700/70 transition-all duration-300 animate-slide-up"
+                style={{ animationDelay: `${index * 90}ms` }}
               >
-                <div className="w-12 h-12 rounded-xl bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center mb-4">
+                <span className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#8F0417] via-[#E11D3A] to-[#FF4757] transform origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#FFE8EB] to-[#FFA3AE]/60 dark:from-[#5B0A14] dark:to-[#8F0417] text-[#E11D3A] dark:text-[#FFE8EB] flex items-center justify-center mb-4 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 shadow-sm">
                   <feature.icon className="w-6 h-6" />
                 </div>
-                <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">{feature.title}</h3>
+                <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2 group-hover:text-primary-600 dark:group-hover:text-primary-300 transition-colors">{feature.title}</h3>
                 <p className="text-gray-600 dark:text-gray-300">{feature.description}</p>
               </div>
             ))}
@@ -128,23 +131,24 @@ export default function Landing() {
       </section>
 
       {/* CTA Section */}
-      <section className="py-20 sm:py-28 bg-gradient-to-br from-primary-600 via-primary-700 to-secondary-700 relative overflow-hidden">
+      <section className="py-20 sm:py-28 ruby-gradient-hero relative overflow-hidden">
         <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-10" />
+        <div className="pointer-events-none absolute -top-20 -right-20 w-80 h-80 rounded-full bg-[#FFA3AE]/20 blur-3xl" />
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
           <h2 className="text-3xl sm:text-4xl font-display font-bold text-white mb-4">
             Ready to Transform Learning?
           </h2>
-          <p className="text-lg text-primary-100 mb-8 max-w-2xl mx-auto">
+          <p className="text-lg text-[#FFE8EB] mb-8 max-w-2xl mx-auto">
             Join thousands of educators and students using Quizify to make learning engaging and effective.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link to="/register">
-              <Button variant="secondary" size="xl" leftIcon={<ArrowRight className="w-5 h-5" />}>
+              <Button variant="white" size="xl" leftIcon={<ArrowRight className="w-5 h-5" />}>
                 Start Free Trial
               </Button>
             </Link>
             <Link to="/login">
-              <Button variant="outline" size="xl" className="border-white text-white hover:bg-white/10">
+              <Button variant="outlineLight" size="xl">
                 Sign In
               </Button>
             </Link>
@@ -153,12 +157,12 @@ export default function Landing() {
       </section>
 
       {/* Footer */}
-      <footer className="bg-gray-900 text-gray-400 py-12">
+      <footer className="bg-[#1B0408] text-gray-300 py-12 border-t border-[#5B0A14]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid md:grid-cols-4 gap-8 mb-8">
             <div>
               <Link to="/" className="flex items-center gap-2 mb-4">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#5B0A14] via-[#E11D3A] to-[#FF4757] shadow-ruby-glow flex items-center justify-center">
                   <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                   </svg>

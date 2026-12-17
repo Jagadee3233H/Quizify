@@ -22,14 +22,9 @@ const Avatar = forwardRef(({ src, alt, name, size = 'md', className = '', ...pro
   const getColorFromName = (name) => {
     if (!name) return 'bg-gray-400';
     const colors = [
-      'bg-primary-500',
-      'bg-secondary-500',
-      'bg-success-500',
-      'bg-warning-500',
-      'bg-error-500',
-      'bg-pink-500',
-      'bg-indigo-500',
-      'bg-teal-500',
+      'bg-gray-500',
+      'bg-gray-600',
+      'bg-gray-700',
     ];
     let hash = 0;
     for (let i = 0; i < name.length; i++) {

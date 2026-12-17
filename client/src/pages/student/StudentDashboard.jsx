@@ -196,7 +196,7 @@ export default function StudentDashboard() {
               xKey="date"
               yKeys={['score']}
               height={220}
-              colors={['#6366f1']}
+              colors={['#E11D3A']}
               curveType="natural"
               showGrid
               showTooltip
@@ -332,7 +332,7 @@ export default function StudentDashboard() {
                 xKey="date"
                 yKeys={['score']}
                 height={250}
-                colors={['#6366f1']}
+                colors={['#E11D3A']}
                 curveType="natural"
                 showGrid
                 showTooltip

@@ -3,6 +3,15 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --ruby-dark: #5B0A14;
+    --ruby-deep: #8F0417;
+    --ruby-crimson: #E11D3A;
+    --ruby-coral: #FF4757;
+    --ruby-rose: #FFA3AE;
+    --ruby-blush: #FFE8EB;
+  }
+
   * {
     @apply border-gray-200 dark:border-gray-800;
   }
@@ -12,75 +21,100 @@
   }
 
   body {
-    @apply bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100 antialiased transition-colors duration-200;
+    @apply bg-[#FFF5F7] text-gray-900 dark:bg-[#0D0507] dark:text-gray-100 antialiased transition-colors duration-300;
+    background-image: radial-gradient(
+      circle farthest-corner at 50% 30%,
+      #FFFFFF 0%,
+      #FFE8EB 35%,
+      #FFC7CF 68%,
+      #FFA3AE 100%
+    );
+    background-attachment: fixed;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
+  html.dark body {
+    background-image: radial-gradient(
+      circle farthest-corner at 50% 30%,
+      rgba(225, 29, 58, 0.36) 0%,
+      rgba(143, 4, 23, 0.44) 30%,
+      rgba(91, 10, 20, 0.46) 56%,
+      #160509 82%,
+      #0D0507 100%
+    );
+  }
+
   ::selection {
-    @apply bg-primary-500/30 text-primary-900 dark:text-primary-100;
+    @apply bg-primary-600/25 text-primary-900 dark:text-primary-50;
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-primary-500 ring-offset-2 dark:ring-offset-gray-950;
+    @apply outline-none ring-2 ring-primary-500 ring-offset-2 dark:ring-offset-[#0D0507];
   }
 
   /* Global dark-mode fallbacks in @layer base so explicit utility classes always win */
   html.dark .bg-white {
-    background-color: rgb(17 24 39);
+    background-color: rgb(22 12 15);
   }
   html.dark .bg-gray-50 {
-    background-color: rgb(31 41 55 / 0.65);
+    background-color: rgb(32 16 20 / 0.72);
   }
   html.dark .bg-gray-100 {
-    background-color: rgb(31 41 55);
+    background-color: rgb(38 19 24);
   }
   html.dark .bg-gray-200 {
-    background-color: rgb(55 65 81);
+    background-color: rgb(56 29 36);
+  }
+  html.dark .bg-gray-950 {
+    background-color: #0D0507;
+  }
+  html.dark .bg-gray-900 {
+    background-color: #160C0F;
   }
   html.dark .text-gray-900 {
-    color: rgb(243 244 246);
+    color: rgb(255 241 243);
   }
   html.dark .text-gray-800 {
-    color: rgb(229 231 235);
+    color: rgb(244 226 229);
   }
   html.dark .text-gray-700 {
-    color: rgb(209 213 219);
+    color: rgb(224 202 206);
   }
   html.dark .text-gray-600 {
-    color: rgb(156 163 175);
+    color: rgb(186 158 164);
   }
   html.dark .text-gray-500 {
-    color: rgb(156 163 175);
+    color: rgb(171 143 149);
   }
   html.dark .border-gray-100 {
-    border-color: rgb(31 41 55);
+    border-color: rgb(48 22 28);
   }
   html.dark .border-gray-200 {
-    border-color: rgb(55 65 81);
+    border-color: rgb(66 30 38);
   }
   html.dark .border-gray-300 {
-    border-color: rgb(75 85 99);
+    border-color: rgb(88 42 52);
   }
   html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]) {
-    border-color: rgb(31 41 55);
+    border-color: rgb(48 22 28);
   }
   html.dark .hover\:bg-gray-50:hover {
-    background-color: rgb(31 41 55 / 0.8);
+    background-color: rgb(45 21 27 / 0.85);
   }
   html.dark .hover\:bg-gray-100:hover {
-    background-color: rgb(55 65 81 / 0.8);
+    background-color: rgb(61 28 36 / 0.85);
   }
   html.dark .bg-primary-50 {
-    background-color: rgb(49 46 129 / 0.35);
+    background-color: rgb(91 10 20 / 0.45);
   }
   html.dark .bg-primary-100 {
-    background-color: rgb(49 46 129 / 0.5);
+    background-color: rgb(143 4 23 / 0.45);
   }
   html.dark .bg-secondary-50 {
-    background-color: rgb(88 28 135 / 0.35);
+    background-color: rgb(91 10 20 / 0.4);
   }
   html.dark .bg-secondary-100 {
-    background-color: rgb(88 28 135 / 0.5);
+    background-color: rgb(143 4 23 / 0.4);
   }
   html.dark .bg-success-50 {
     background-color: rgb(20 83 45 / 0.35);
@@ -101,10 +135,13 @@
     background-color: rgb(127 29 29 / 0.5);
   }
   html.dark .text-primary-900 {
-    color: rgb(224 231 255);
+    color: #FFE8EB;
   }
   html.dark .text-primary-700 {
-    color: rgb(165 180 252);
+    color: #FFA3AE;
+  }
+  html.dark .text-primary-600 {
+    color: #FF4757;
   }
   html.dark .text-success-700 {
     color: rgb(134 239 172);
@@ -116,27 +153,42 @@
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 font-medium rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-gray-950 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply relative overflow-hidden inline-flex items-center justify-center gap-2 font-medium rounded-xl focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-[#0D0507] disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.93] hover:-translate-y-0.5 hover:scale-[1.015] disabled:hover:translate-y-0 disabled:hover:scale-100 disabled:active:scale-100 select-none;
+    transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 250ms ease, background-position 450ms ease, background-color 200ms ease, border-color 200ms ease, color 200ms ease;
   }
 
   .btn-primary {
-    @apply btn bg-primary-600 text-white hover:bg-primary-700 focus:ring-primary-500 shadow-sm;
+    @apply btn text-white focus:ring-primary-500 shadow-ruby-glow hover:shadow-ruby-glow-lg;
+    background-image: linear-gradient(135deg, #8F0417 0%, #E11D3A 52%, #FF4757 100%);
+    background-size: 160% 160%;
+    background-position: 0% 50%;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background-position: 100% 50%;
   }
 
   .btn-secondary {
-    @apply btn bg-secondary-600 text-white hover:bg-secondary-700 focus:ring-secondary-500 shadow-sm;
+    @apply btn text-white focus:ring-primary-400 shadow-md hover:shadow-ruby-glow;
+    background-image: linear-gradient(135deg, #5B0A14 0%, #8F0417 48%, #E11D3A 100%);
+    background-size: 160% 160%;
+    background-position: 0% 50%;
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background-position: 100% 50%;
   }
 
   .btn-outline {
-    @apply btn border-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/50 focus:ring-primary-500;
+    @apply btn border-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-200 hover:bg-gradient-to-r hover:from-primary-50 hover:to-secondary-100 dark:hover:from-primary-900/50 dark:hover:to-primary-800/40 focus:ring-primary-500;
   }
 
   .btn-ghost {
-    @apply btn text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 focus:ring-gray-500;
+    @apply btn text-gray-700 dark:text-gray-200 hover:bg-primary-50/80 hover:text-primary-700 dark:hover:bg-primary-900/35 dark:hover:text-primary-200 focus:ring-primary-400;
   }
 
   .btn-danger {
-    @apply btn bg-error-600 text-white hover:bg-error-700 focus:ring-error-500 shadow-sm;
+    @apply btn bg-gradient-to-r from-[#8F0417] to-[#dc2626] text-white hover:from-[#5B0A14] hover:to-[#b91c1c] focus:ring-error-500 shadow-sm hover:shadow-md;
   }
 
   .btn-sm {
@@ -152,7 +204,7 @@
   }
 
   .input {
-    @apply w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent;
+    @apply w-full px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#160C0F] text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent hover:border-primary-300 dark:hover:border-primary-700;
   }
 
   .input-error {
@@ -164,11 +216,16 @@
   }
 
   .card {
-    @apply bg-white dark:bg-gray-900 rounded-2xl shadow-card border border-gray-100 dark:border-gray-800 overflow-hidden transition-all duration-200 hover:shadow-card-hover;
+    @apply bg-white/95 dark:bg-[#160C0F]/95 backdrop-blur-sm rounded-2xl shadow-card border border-primary-100/70 dark:border-primary-900/40 overflow-hidden;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease, border-color 250ms ease;
+  }
+
+  .card:not(.animate-pulse) {
+    animation: cardEnter 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .card-header {
-    @apply px-6 py-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50;
+    @apply px-6 py-4 border-b border-primary-100/60 dark:border-primary-900/40 bg-gradient-to-r from-primary-50/60 to-white dark:from-primary-950/60 dark:to-[#160C0F];
   }
 
   .card-body {
@@ -176,19 +233,19 @@
   }
 
   .card-footer {
-    @apply px-6 py-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 flex items-center gap-3;
+    @apply px-6 py-4 border-t border-primary-100/60 dark:border-primary-900/40 bg-primary-50/40 dark:bg-primary-950/30 flex items-center gap-3;
   }
 
   .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium transition-transform duration-200;
   }
 
   .badge-primary {
-    @apply badge bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300;
+    @apply badge bg-gradient-to-r from-[#FFE8EB] to-[#FFD0D6] text-[#8F0417] dark:from-[#5B0A14]/80 dark:to-[#8F0417]/70 dark:text-[#FFE8EB] border border-[#FFA3AE]/50 dark:border-[#E11D3A]/30;
   }
 
   .badge-secondary {
-    @apply badge bg-secondary-100 text-secondary-700 dark:bg-secondary-900/40 dark:text-secondary-300;
+    @apply badge bg-gradient-to-r from-[#FFF1F3] to-[#FFC2CA] text-[#5B0A14] dark:from-[#5B0A14]/70 dark:to-[#720715]/70 dark:text-[#FFA3AE];
   }
 
   .badge-success {
@@ -208,11 +265,11 @@
   }
 
   .link {
-    @apply text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 underline-offset-2 hover:underline transition-colors;
+    @apply text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-200 underline-offset-2 hover:underline transition-colors duration-200;
   }
 
   .avatar {
-    @apply inline-flex items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300 font-medium;
+    @apply inline-flex items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-200 font-medium;
   }
 
   .avatar-sm {
@@ -232,7 +289,7 @@
   }
 
   .table-container {
-    @apply overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900;
+    @apply overflow-x-auto rounded-xl border border-primary-100/70 dark:border-primary-900/40 bg-white dark:bg-[#160C0F];
   }
 
   .table {
@@ -240,11 +297,11 @@
   }
 
   .table th {
-    @apply px-4 py-3 font-semibold text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800/70 border-b border-gray-100 dark:border-gray-800 uppercase tracking-wider text-xs;
+    @apply px-4 py-3 font-semibold text-gray-600 dark:text-gray-300 bg-primary-50/50 dark:bg-primary-950/40 border-b border-primary-100/60 dark:border-primary-900/40 uppercase tracking-wider text-xs;
   }
 
   .table td {
-    @apply px-4 py-3 border-b border-gray-100 dark:border-gray-800 text-gray-900 dark:text-gray-100;
+    @apply px-4 py-3 border-b border-gray-100 dark:border-primary-900/30 text-gray-900 dark:text-gray-100 transition-colors duration-150;
   }
 
   .table tr:last-child td {
@@ -252,7 +309,7 @@
   }
 
   .table tr:hover td {
-    @apply bg-gray-50 dark:bg-gray-800/50;
+    @apply bg-primary-50/40 dark:bg-primary-950/30;
   }
 
   .stat-card {
@@ -300,7 +357,7 @@
   }
 
   .empty-state-icon {
-    @apply w-16 h-16 text-gray-300 dark:text-gray-600 mb-4;
+    @apply w-16 h-16 text-primary-200 dark:text-primary-800 mb-4;
   }
 
   .empty-state-title {
@@ -312,31 +369,31 @@
   }
 
   .loading-skeleton {
-    @apply animate-pulse bg-gray-200 dark:bg-gray-700 rounded;
+    @apply animate-pulse bg-primary-100/70 dark:bg-primary-900/30 rounded;
   }
 
   .dropdown {
-    @apply absolute right-0 mt-2 w-48 bg-white dark:bg-gray-900 rounded-xl shadow-lg border border-gray-100 dark:border-gray-800 py-1 z-50 animate-scale-in;
+    @apply absolute right-0 mt-2 w-48 bg-white dark:bg-[#160C0F] rounded-xl shadow-lg border border-primary-100/70 dark:border-primary-900/50 py-1 z-50 animate-scale-in origin-top-right;
   }
 
   .dropdown-item {
-    @apply px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors flex items-center gap-2;
+    @apply px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-primary-50/70 hover:text-primary-700 dark:hover:bg-primary-900/40 dark:hover:text-primary-200 transition-all duration-150 flex items-center gap-2 active:scale-[0.98];
   }
 
   .dropdown-divider {
-    @apply border-t border-gray-100 dark:border-gray-800 my-1;
+    @apply border-t border-gray-100 dark:border-primary-900/40 my-1;
   }
 
   .modal-overlay {
-    @apply fixed inset-0 bg-black/50 dark:bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in;
+    @apply fixed inset-0 bg-[#2E0308]/55 dark:bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in;
   }
 
   .modal {
-    @apply bg-white dark:bg-gray-900 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-800 w-full max-h-[90vh] flex flex-col overflow-hidden animate-scale-in;
+    @apply bg-white dark:bg-[#160C0F] rounded-2xl shadow-xl border border-primary-100/70 dark:border-primary-900/50 w-full max-h-[90vh] flex flex-col overflow-hidden animate-scale-in;
   }
 
   .modal-header {
-    @apply px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between flex-shrink-0;
+    @apply px-6 py-4 border-b border-primary-100/60 dark:border-primary-900/40 flex items-center justify-between flex-shrink-0;
   }
 
   .modal-title {
@@ -348,15 +405,15 @@
   }
 
   .modal-footer {
-    @apply px-6 py-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 flex justify-end gap-3;
+    @apply px-6 py-4 border-t border-primary-100/60 dark:border-primary-900/40 bg-primary-50/40 dark:bg-primary-950/30 flex justify-end gap-3;
   }
 
   .tabs {
-    @apply flex border-b border-gray-200 dark:border-gray-800;
+    @apply flex border-b border-primary-100 dark:border-primary-900/50;
   }
 
   .tab {
-    @apply px-4 py-3 text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 border-b-2 border-transparent transition-all -mb-px;
+    @apply px-4 py-3 text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-200 border-b-2 border-transparent transition-all duration-200 -mb-px active:scale-[0.98];
   }
 
   .tab-active {
@@ -364,15 +421,113 @@
   }
 
   .progress-bar {
-    @apply h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden;
+    @apply h-2 bg-primary-100 dark:bg-primary-950/60 rounded-full overflow-hidden;
   }
 
   .progress-fill {
-    @apply h-full bg-primary-600 dark:bg-primary-500 rounded-full transition-all duration-300 ease-out;
+    @apply h-full rounded-full transition-all duration-500 ease-out;
+    background-image: linear-gradient(90deg, #8F0417 0%, #E11D3A 55%, #FF4757 100%);
   }
 
   .tooltip {
-    @apply absolute z-50 px-3 py-1.5 text-xs text-white bg-gray-900 dark:bg-gray-800 rounded-lg shadow-lg animate-fade-in;
+    @apply absolute z-50 px-3 py-1.5 text-xs text-white bg-[#5B0A14] dark:bg-[#8F0417] rounded-lg shadow-lg animate-fade-in;
+  }
+
+  /* Rich Ruby Red gradient surfaces */
+  .ruby-gradient-hero {
+    background-image: linear-gradient(135deg, #5B0A14 0%, #8F0417 34%, #E11D3A 72%, #FF4757 100%);
+    background-size: 160% 160%;
+    animation: gradientShift 10s ease infinite;
+  }
+
+  .ruby-gradient-card {
+    background-image: linear-gradient(145deg, #5B0A14 0%, #8F0417 45%, #E11D3A 100%);
+  }
+
+  .ruby-gradient-soft {
+    background-image: linear-gradient(135deg, #FFE8EB 0%, #FFA3AE 100%);
+  }
+
+  .ruby-gradient-pill {
+    background-image: linear-gradient(135deg, rgba(225, 29, 58, 0.14) 0%, rgba(255, 71, 87, 0.18) 50%, rgba(255, 163, 174, 0.2) 100%);
+  }
+
+  .ruby-border-glow {
+    @apply transition-all duration-300 hover:border-primary-300 dark:hover:border-primary-600 hover:shadow-card-hover;
+  }
+
+  .page-transition {
+    animation: pageEnter 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .page-slide-right {
+    animation: pageSlideInRight 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .page-slide-left {
+    animation: pageSlideInLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Automatic cascade stagger for grids of cards and sections */
+  .grid > .card:nth-child(2),
+  .grid > a:nth-child(2) .card { animation-delay: 60ms; }
+  .grid > .card:nth-child(3),
+  .grid > a:nth-child(3) .card { animation-delay: 120ms; }
+  .grid > .card:nth-child(4),
+  .grid > a:nth-child(4) .card { animation-delay: 180ms; }
+  .grid > .card:nth-child(5),
+  .grid > a:nth-child(5) .card { animation-delay: 240ms; }
+  .grid > .card:nth-child(6),
+  .grid > a:nth-child(6) .card { animation-delay: 300ms; }
+  .grid > .card:nth-child(7),
+  .grid > a:nth-child(7) .card { animation-delay: 360ms; }
+  .grid > .card:nth-child(8),
+  .grid > a:nth-child(8) .card { animation-delay: 420ms; }
+
+  .interactive-tile {
+    @apply transition-all duration-200 ease-out hover:-translate-y-1 active:scale-[0.97];
+  }
+
+  .nav-active-3d {
+    position: relative;
+    overflow: hidden;
+    color: #ffffff;
+    font-weight: 600;
+    background-image: linear-gradient(145deg, #720715 0%, #B8102A 38%, #E11D3A 76%, #FF4757 100%);
+    border: 1px solid rgba(255, 163, 174, 0.35);
+    border-bottom-color: rgba(91, 10, 20, 0.85);
+    box-shadow:
+      0 8px 18px -4px rgba(225, 29, 58, 0.45),
+      0 3px 6px -2px rgba(91, 10, 20, 0.35),
+      inset 0 1px 1px rgba(255, 255, 255, 0.42),
+      inset 0 -2px 0 rgba(91, 10, 20, 0.55);
+    transform: translateY(-1px);
+    text-shadow: 0 1px 2px rgba(91, 10, 20, 0.45);
+  }
+
+  .nav-active-3d::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 50% 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 100%);
+    pointer-events: none;
+  }
+
+  .nav-active-3d:hover {
+    color: #ffffff;
+    transform: translateY(-2px);
+    box-shadow:
+      0 12px 24px -4px rgba(225, 29, 58, 0.52),
+      0 4px 8px -2px rgba(91, 10, 20, 0.4),
+      inset 0 1px 1px rgba(255, 255, 255, 0.5),
+      inset 0 -2px 0 rgba(91, 10, 20, 0.6);
+  }
+
+  .nav-active-3d:active {
+    transform: translateY(1px) scale(0.97);
+    box-shadow:
+      0 2px 6px -1px rgba(225, 29, 58, 0.4),
+      inset 0 2px 4px rgba(91, 10, 20, 0.55);
   }
 }
 
@@ -391,10 +546,148 @@
   }
 
   .gradient-text {
-    @apply bg-gradient-to-r from-primary-600 to-secondary-600 dark:from-primary-400 dark:to-secondary-400 bg-clip-text text-transparent;
+    background-image: linear-gradient(120deg, #8F0417 0%, #E11D3A 35%, #FF4757 65%, #E11D3A 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: gradientShift 5s ease infinite;
+  }
+
+  html.dark .gradient-text {
+    background-image: linear-gradient(120deg, #FF4757 0%, #FFA3AE 38%, #FFE8EB 65%, #FF4757 100%);
+    background-size: 200% auto;
   }
 
   .glass {
-    @apply bg-white/80 dark:bg-gray-900/80 backdrop-blur-lg;
+    @apply bg-white/80 dark:bg-[#160C0F]/80 backdrop-blur-lg;
+  }
+}
+
+/* Smooth button sheen sweep on hover for gradient buttons */
+.btn-primary::after,
+.btn-secondary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 232, 235, 0.24) 48%,
+    rgba(255, 255, 255, 0.35) 52%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.btn-primary:hover:not(:disabled)::after,
+.btn-secondary:hover:not(:disabled)::after {
+  transform: translateX(120%);
+}
+
+/* Subtle top navigation route-transition shimmer + page sweep veil */
+@keyframes routeProgress {
+  0% {
+    transform: translateX(-100%) scaleX(0.45);
+    opacity: 1;
+  }
+  55% {
+    transform: translateX(10%) scaleX(0.8);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(115%) scaleX(0.25);
+    opacity: 0;
+  }
+}
+
+@keyframes routeVeilSweep {
+  0% {
+    opacity: 0.75;
+    transform: translateX(-100%) skewX(-12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(140%) skewX(-12deg);
+  }
+}
+
+.route-progress-bar {
+  animation: routeProgress 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  background-image: linear-gradient(90deg, #5B0A14 0%, #8F0417 25%, #E11D3A 55%, #FF4757 80%, #FFE8EB 100%);
+}
+
+.route-veil-sweep {
+  animation: routeVeilSweep 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(225, 29, 58, 0.14) 35%,
+    rgba(255, 71, 87, 0.22) 55%,
+    rgba(255, 163, 174, 0.18) 75%,
+    transparent 100%
+  );
+}
+
+@keyframes pageSlideInRight {
+  0% {
+    opacity: 0;
+    transform: translateX(56px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pageSlideInLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-56px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Circular reveal transition radiating from theme toggle button */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+html.theme-transitioning,
+html.theme-transitioning * {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition,
+  .page-slide-right,
+  .page-slide-left,
+  .route-progress-bar,
+  .route-veil-sweep,
+  .ruby-gradient-hero,
+  .gradient-text,
+  .card:not(.animate-pulse) {
+    animation: none !important;
+  }
+
+  .btn,
+  .card,
+  .interactive-tile {
+    transition: none !important;
   }
 }

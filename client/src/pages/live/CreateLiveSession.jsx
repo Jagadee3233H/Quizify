@@ -144,6 +144,7 @@ export default function CreateLiveSession() {
       }
       const response = await liveApi.createSession(payload);
       const created = response.data.data;
+      window.dispatchEvent(new CustomEvent('host-live-sessions-changed'));
       toast.success('Live session created! Opening Live Quiz Management...');
       navigate(`/host/live/${created._id}`);
     } catch (error) {

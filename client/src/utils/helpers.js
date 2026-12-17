@@ -96,14 +96,14 @@ export const getInitials = (name) => {
 export const getColorFromString = (str) => {
   if (!str) return 'bg-gray-400';
   const colors = [
-    'bg-primary-500',
-    'bg-secondary-500',
+    'bg-primary-600',
+    'bg-primary-800',
+    'bg-primary-400',
     'bg-success-500',
     'bg-warning-500',
     'bg-error-500',
     'bg-pink-500',
-    'bg-indigo-500',
-    'bg-teal-500',
+    'bg-rose-500',
   ];
   let hash = 0;
   for (let i = 0; i < str.length; i++) {

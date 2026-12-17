@@ -26,7 +26,7 @@ const Chart = forwardRef(
     width = '100%',
     height = 300,
     margin = { top: 10, right: 10, left: 0, bottom: 0 },
-    colors = ['#6366f1', '#a855f7', '#22c55e', '#f59e0b', '#ef4444'],
+    colors = ['#8F0417', '#E11D3A', '#FFA3AE', '#5B0A14', '#22c55e'],
     xKey,
     yKeys,
     xAxisLabel,
@@ -47,7 +47,7 @@ const Chart = forwardRef(
       if (active && payload && payload.length) {
         const heading = label || payload[0]?.name || payload[0]?.payload?.[xKey] || '';
         return (
-          <div className="bg-white dark:bg-gray-900 rounded-lg shadow-lg border border-gray-100 dark:border-gray-800 p-3 min-w-[150px]">
+          <div className="bg-white dark:bg-[#160C0F] rounded-lg shadow-lg border border-gray-100 dark:border-primary-900/50 p-3 min-w-[140px]">
             {heading && <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">{heading}</p>}
             {payload.map((entry, index) => (
               <p key={index} className="text-sm flex items-center gap-2" style={{ color: entry.color || entry.payload?.fill }}>
@@ -84,30 +84,42 @@ const Chart = forwardRef(
 
     const commonProps = {
       data,
-      margin,
-      children: [
-        showGrid && <CartesianGrid key="grid" strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />,
+      margin: { top: 10, right: 12, left: 0, bottom: 4, ...margin },
+    };
+
+    const renderCommonElements = () => (
+      <>
+        {showGrid && (
+          <CartesianGrid strokeDasharray="3 3" stroke="#9ca3af" strokeOpacity={0.25} vertical={false} />
+        )}
         <XAxis
-          key="x-axis"
           dataKey={xKey}
           stroke="#9ca3af"
-          fontSize={12}
+          fontSize={11}
           tickLine={false}
-          axisLine={{ stroke: '#e5e7eb' }}
-          label={{ value: xAxisLabel, position: 'insideBottom', offset: -10, fontSize: 11, fill: '#9ca3af' }}
-        />,
+          axisLine={{ stroke: '#9ca3af', strokeOpacity: 0.3 }}
+          interval={0}
+          label={xAxisLabel ? { value: xAxisLabel, position: 'insideBottom', offset: -6, fontSize: 11, fill: '#9ca3af' } : undefined}
+        />
         <YAxis
-          key="y-axis"
+          width={34}
           stroke="#9ca3af"
-          fontSize={12}
+          fontSize={11}
           tickLine={false}
           axisLine={false}
-          label={{ value: yAxisLabel, angle: -90, position: 'insideLeft', offset: 10, fontSize: 11, fill: '#9ca3af' }}
-        />,
-        showTooltip && <Tooltip key="tooltip" content={<CustomTooltip />} />,
-        showLegend && <Legend key="legend" layout="horizontal" position={legendPosition} />,
-      ].filter(Boolean),
-    };
+          allowDecimals={false}
+          label={yAxisLabel ? { value: yAxisLabel, angle: -90, position: 'insideLeft', offset: 10, fontSize: 11, fill: '#9ca3af' } : undefined}
+        />
+        {showTooltip && <Tooltip content={<CustomTooltip />} />}
+        {showLegend && (
+          <Legend
+            layout="horizontal"
+            position={legendPosition}
+            formatter={(value) => <span className="text-gray-700 dark:text-gray-200">{value}</span>}
+          />
+        )}
+      </>
+    );
 
     let chartContent;
 
@@ -115,15 +127,16 @@ const Chart = forwardRef(
       case 'line':
         chartContent = (
           <LineChart ref={containerRef} {...commonProps} className={className} width={width} height={height}>
+            {renderCommonElements()}
             {yKeys.map((key, index) => (
               <Line
                 key={key}
                 type={curveType}
                 dataKey={key}
                 stroke={colors[index % colors.length]}
-                strokeWidth={2}
-                dot={false}
-                activeDot={{ r: 6, strokeWidth: 2 }}
+                strokeWidth={2.5}
+                dot={data.length <= 18 ? { r: 3, strokeWidth: 1.5, fill: colors[index % colors.length] } : false}
+                activeDot={{ r: 5.5, strokeWidth: 2 }}
                 name={key}
               />
             ))}
@@ -134,15 +147,28 @@ const Chart = forwardRef(
       case 'area':
         chartContent = (
           <AreaChart ref={containerRef} {...commonProps} className={className} width={width} height={height}>
+            {renderCommonElements()}
+            <defs>
+              {yKeys.map((key, index) => {
+                const color = colors[index % colors.length];
+                return (
+                  <linearGradient key={`grad-${key}`} id={`rubyAreaGrad-${index}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={color} stopOpacity={0.38} />
+                    <stop offset="95%" stopColor={color} stopOpacity={0.03} />
+                  </linearGradient>
+                );
+              })}
+            </defs>
             {yKeys.map((key, index) => (
               <Area
                 key={key}
                 type={curveType}
                 dataKey={key}
                 stroke={colors[index % colors.length]}
-                fill={colors[index % colors.length]}
-                fillOpacity={0.15}
-                strokeWidth={2}
+                fill={`url(#rubyAreaGrad-${index})`}
+                strokeWidth={2.5}
+                dot={data.length <= 18 ? { r: 3, strokeWidth: 1.5, fill: colors[index % colors.length] } : false}
+                activeDot={{ r: 5.5, strokeWidth: 2 }}
                 name={key}
                 stackId={stackOffset ? 'stack' : undefined}
               />
@@ -154,6 +180,7 @@ const Chart = forwardRef(
       case 'bar':
         chartContent = (
           <BarChart ref={containerRef} {...commonProps} className={className} width={width} height={height}>
+            {renderCommonElements()}
             {yKeys.map((key, index) => (
               <Bar
                 key={key}
@@ -168,15 +195,16 @@ const Chart = forwardRef(
         );
         break;
 
-      case 'pie':
+      case 'pie': {
+        const isMedium = height <= 250;
         chartContent = (
-          <PieChart ref={containerRef} className={className} width={width} height={height} margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+          <PieChart ref={containerRef} className={className} width={width} height={height} margin={{ top: 4, right: 8, bottom: 4, left: 8 }}>
             <Pie
               data={data}
               cx="50%"
-              cy="43%"
-              innerRadius={46}
-              outerRadius={80}
+              cy={isMedium ? '44%' : '43%'}
+              innerRadius={isMedium ? 36 : 46}
+              outerRadius={isMedium ? 64 : 80}
               paddingAngle={2}
               dataKey={yKeys[0]}
               nameKey={xKey}
@@ -194,12 +222,14 @@ const Chart = forwardRef(
                 verticalAlign="bottom"
                 align="center"
                 iconType="square"
-                wrapperStyle={{ paddingTop: '10px', fontSize: '12px', lineHeight: '18px' }}
+                formatter={(value) => <span className="text-gray-700 dark:text-gray-200">{value}</span>}
+                wrapperStyle={{ paddingTop: isMedium ? '4px' : '10px', fontSize: isMedium ? '11px' : '12px', lineHeight: '18px' }}
               />
             )}
           </PieChart>
         );
         break;
+      }
 
       case 'radial':
         chartContent = (

@@ -233,12 +233,12 @@ export default function QuizAttempt() {
               <button
                 key={q._id}
                 onClick={() => setCurrentQuestionIndex(index)}
-                className={`aspect-square rounded-xl text-sm font-medium transition-all ${
+                className={`aspect-square rounded-xl text-sm font-medium transition-all duration-200 active:scale-90 ${
                   index === currentQuestionIndex
-                    ? 'bg-primary-600 text-white ring-2 ring-primary-500 ring-offset-2'
+                    ? 'bg-gradient-to-br from-[#8F0417] via-[#E11D3A] to-[#FF4757] text-white ring-2 ring-[#FF4757] ring-offset-2 shadow-ruby-glow'
                     : isQuestionAnswered(q)
                     ? 'bg-success-100 text-success-700 hover:bg-success-200'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    : 'bg-gray-100 text-gray-600 hover:bg-primary-50 hover:text-primary-700'
                 }`}
                 aria-current={index === currentQuestionIndex ? 'true' : 'false'}
                 aria-label={`Question ${index + 1}${isQuestionAnswered(q) ? ' (answered)' : ''}`}
@@ -270,7 +270,7 @@ export default function QuizAttempt() {
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
             <div className="mx-auto max-w-3xl">
               {/* Question Card */}
-              <Card className="mb-6">
+              <Card key={currentQuestion._id} className="mb-6 animate-slide-up">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
                     <span className="w-8 h-8 rounded-full bg-primary-100 text-primary-600 font-semibold flex items-center justify-center">
@@ -316,10 +316,10 @@ export default function QuizAttempt() {
                               ? handleMultiSelectToggle(currentQuestion._id, optVal)
                               : handleAnswerSelect(currentQuestion._id, optVal)
                           }
-                          className={`w-full p-4 rounded-xl border-2 text-left transition-all ${
+                          className={`w-full p-4 rounded-xl border-2 text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.975] ${
                             isSelected
-                              ? 'border-primary-500 bg-primary-50'
-                              : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                              ? 'border-[#E11D3A] bg-gradient-to-r from-[#FFE8EB]/90 to-[#FFD0D6]/45 dark:from-[#5B0A14]/65 dark:to-[#8F0417]/40 shadow-sm scale-[1.01]'
+                              : 'border-gray-200 dark:border-primary-900/40 hover:border-primary-300 hover:bg-primary-50/40 dark:hover:bg-primary-950/30'
                           }`}
                           role={currentQuestion.questionType === 'multi_select' ? 'checkbox' : 'radio'}
                           aria-checked={isSelected}
@@ -331,7 +331,7 @@ export default function QuizAttempt() {
                                 : 'border-gray-300'
                             }`}>
                               {isSelected && (
-                                <CheckCircle className="w-4 h-4" />
+                                <CheckCircle className="w-4 h-4 animate-scale-in" />
                               )}
                             </div>
                             <span className="font-medium text-gray-900">{String.fromCharCode(65 + index)}</span>

@@ -225,8 +225,8 @@ export default function EditQuiz() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-600 to-secondary-600 flex items-center justify-center animate-pulse" />
-          <p className="text-gray-600">Loading quiz...</p>
+          <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#160C0F] flex items-center justify-center" />
+          <p className="text-gray-600 dark:text-gray-300">Loading quiz...</p>
         </div>
       </div>
     );

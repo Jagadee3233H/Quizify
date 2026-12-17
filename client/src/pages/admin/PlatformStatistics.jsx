@@ -222,13 +222,18 @@ export default function PlatformStatistics() {
 
   if (loading && !statistics) {
     return (
-      <div className="space-y-6">
+      <div className="max-w-6xl mx-auto space-y-5">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-display font-bold text-gray-900 dark:text-gray-100">Platform Statistics</h1>
         </div>
-        <div className="grid lg:grid-cols-2 gap-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <Card key={i} className="animate-pulse h-80" />
+            <Card key={i} className="animate-pulse h-24" />
+          ))}
+        </div>
+        <div className="grid lg:grid-cols-2 gap-5">
+          {[1, 2].map((i) => (
+            <Card key={i} className="animate-pulse h-64" />
           ))}
         </div>
       </div>
@@ -257,23 +262,76 @@ export default function PlatformStatistics() {
   const hasAnyFilter = hasAccountSelection || dateRange.startDate || dateRange.endDate;
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-6xl mx-auto space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-display font-bold text-gray-900 dark:text-gray-100">Platform Statistics</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">
+          <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">
             Filter analytics by selected users, hosts, and date range
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={handleExportCsv} leftIcon={<Download className="w-4 h-4" />}>
+          <Button variant="outline" size="sm" onClick={handleExportCsv} leftIcon={<Download className="w-4 h-4" />}>
             Export CSV
           </Button>
-          <Button variant="outline" onClick={handleExportReport} leftIcon={<Download className="w-4 h-4" />}>
+          <Button variant="outline" size="sm" onClick={handleExportReport} leftIcon={<Download className="w-4 h-4" />}>
             Export JSON
           </Button>
         </div>
+      </div>
+
+      {/* Compact Summary KPI Strip */}
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card padding="sm" hover>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">Accounts Tracked</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
+                {hasAccountSelection ? selectedUsers.length : (filterOptions.users || []).length}
+              </p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center">
+              <Users className="w-5 h-5" />
+            </div>
+          </div>
+        </Card>
+
+        <Card padding="sm" hover>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">Subjects Active</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{topSubjects.length}</p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-secondary-100 text-secondary-600 flex items-center justify-center">
+              <BookOpen className="w-5 h-5" />
+            </div>
+          </div>
+        </Card>
+
+        <Card padding="sm" hover>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">Live Sessions</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{activeLiveSessionsCount}</p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-error-100 text-error-600 flex items-center justify-center">
+              <Zap className="w-5 h-5" />
+            </div>
+          </div>
+        </Card>
+
+        <Card padding="sm" hover>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">Problem Questions</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{problemQuestions.length}</p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-warning-100 text-warning-600 flex items-center justify-center">
+              <TrendingUp className="w-5 h-5" />
+            </div>
+          </div>
+        </Card>
       </div>
 
       {/* Filters Bar */}
@@ -394,40 +452,40 @@ export default function PlatformStatistics() {
       </Card>
 
       {/* User Growth & Quiz Attempts and Scores (only for selected users) */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        <Card>
-          <h2 className="section-title mb-4">User Growth (Selected Users)</h2>
+      <div className="grid lg:grid-cols-2 gap-5">
+        <Card padding="sm">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3 px-1">User Growth (Selected Users)</h2>
           {!hasAccountSelection ? (
-            <div className="empty-state h-[300px]">
-              <Users className="empty-state-icon" />
-              <h3 className="empty-state-title">Select users or hosts to view User Growth</h3>
+            <div className="empty-state h-[220px]">
+              <Users className="empty-state-icon w-10 h-10" />
+              <h3 className="empty-state-title text-base">Select users or hosts to view User Growth</h3>
             </div>
           ) : userGrowth?.length > 0 ? (
             <Chart
-              type="line"
+              type="area"
               data={userGrowth.map((u) => ({ month: u._id, users: u.count }))}
               xKey="month"
               yKeys={['users']}
-              height={300}
-              colors={['#6366f1']}
+              height={220}
+              colors={['#E11D3A']}
               curveType="natural"
               showGrid
               showTooltip
             />
           ) : (
-            <div className="empty-state h-[300px]">
-              <Users className="empty-state-icon" />
-              <h3 className="empty-state-title">No growth data for selected accounts</h3>
+            <div className="empty-state h-[220px]">
+              <Users className="empty-state-icon w-10 h-10" />
+              <h3 className="empty-state-title text-base">No growth data for selected accounts</h3>
             </div>
           )}
         </Card>
 
-        <Card>
-          <h2 className="section-title mb-4">Quiz Attempts &amp; Scores (Selected Users)</h2>
+        <Card padding="sm">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3 px-1">Quiz Attempts &amp; Scores (Selected Users)</h2>
           {!hasAccountSelection ? (
-            <div className="empty-state h-[300px]">
-              <Award className="empty-state-icon" />
-              <h3 className="empty-state-title">Select users or hosts to view Attempts &amp; Scores</h3>
+            <div className="empty-state h-[220px]">
+              <Award className="empty-state-icon w-10 h-10" />
+              <h3 className="empty-state-title text-base">Select users or hosts to view Attempts &amp; Scores</h3>
             </div>
           ) : attemptTrends?.length > 0 ? (
             <Chart
@@ -439,17 +497,17 @@ export default function PlatformStatistics() {
               }))}
               xKey="month"
               yKeys={['attempts', 'avgScore']}
-              height={300}
-              colors={['#6366f1', '#22c55e']}
+              height={220}
+              colors={['#E11D3A', '#22c55e']}
               curveType="natural"
               showGrid
               showTooltip
               showLegend
             />
           ) : (
-            <div className="empty-state h-[300px]">
-              <Award className="empty-state-icon" />
-              <h3 className="empty-state-title">No completed attempts for selected accounts</h3>
+            <div className="empty-state h-[220px]">
+              <Award className="empty-state-icon w-10 h-10" />
+              <h3 className="empty-state-title text-base">No completed attempts for selected accounts</h3>
             </div>
           )}
         </Card>
@@ -457,35 +515,35 @@ export default function PlatformStatistics() {
 
       {/* Conditional Cards: Quiz Creation (ONLY for selected hosts) & Live Sessions (ONLY when a live session is active) */}
       {(hasHostSelection || activeLiveSessionsCount > 0) && (
-        <div className={`grid gap-6 ${hasHostSelection && activeLiveSessionsCount > 0 ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`grid gap-5 ${hasHostSelection && activeLiveSessionsCount > 0 ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
           {hasHostSelection && (
-            <Card>
-              <h2 className="section-title mb-4">Quiz Creation (Selected Hosts)</h2>
+            <Card padding="sm">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3 px-1">Quiz Creation (Selected Hosts)</h2>
               {quizGrowth?.length > 0 ? (
                 <Chart
-                  type="line"
+                  type="area"
                   data={quizGrowth.map((q) => ({ month: q._id, quizzes: q.count }))}
                   xKey="month"
                   yKeys={['quizzes']}
-                  height={300}
-                  colors={['#a855f7']}
+                  height={220}
+                  colors={['#FF4757']}
                   curveType="natural"
                   showGrid
                   showTooltip
                 />
               ) : (
-                <div className="empty-state h-[300px]">
-                  <BookOpen className="empty-state-icon" />
-                  <h3 className="empty-state-title">No quizzes created by selected hosts in this range</h3>
+                <div className="empty-state h-[220px]">
+                  <BookOpen className="empty-state-icon w-10 h-10" />
+                  <h3 className="empty-state-title text-base">No quizzes created by selected hosts in this range</h3>
                 </div>
               )}
             </Card>
           )}
 
           {activeLiveSessionsCount > 0 && (
-            <Card>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="section-title">Active Live Sessions</h2>
+            <Card padding="sm">
+              <div className="flex items-center justify-between mb-3 px-1">
+                <h2 className="text-base font-semibold text-gray-900 dark:text-white">Active Live Sessions</h2>
                 <Badge variant="success">{activeLiveSessionsCount} Active Now</Badge>
               </div>
               {liveSessionTrends?.length > 0 ? (
@@ -494,15 +552,15 @@ export default function PlatformStatistics() {
                   data={liveSessionTrends.map((l) => ({ month: l._id, sessions: l.count }))}
                   xKey="month"
                   yKeys={['sessions']}
-                  height={300}
+                  height={220}
                   colors={['#ef4444']}
                   showGrid
                   showTooltip
                 />
               ) : (
-                <div className="empty-state h-[300px]">
-                  <Zap className="empty-state-icon" />
-                  <h3 className="empty-state-title">No active live session trend data in date range</h3>
+                <div className="empty-state h-[220px]">
+                  <Zap className="empty-state-icon w-10 h-10" />
+                  <h3 className="empty-state-title text-base">No active live session trend data in date range</h3>
                 </div>
               )}
             </Card>
@@ -511,51 +569,54 @@ export default function PlatformStatistics() {
       )}
 
       {/* Distribution Charts */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        <Card>
-          <h2 className="section-title mb-4">Top Subjects</h2>
+      <div className="grid lg:grid-cols-3 gap-5">
+        <Card padding="sm">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3 px-1">Top Subjects</h2>
           {topSubjects?.length > 0 ? (
             <Chart
               type="bar"
-              data={topSubjects.slice(0, 10).map((s) => ({ subject: s._id, count: s.quizCount }))}
+              data={topSubjects.slice(0, 6).map((s) => ({
+                subject: s._id?.length > 9 ? `${s._id.slice(0, 9)}…` : s._id,
+                count: s.quizCount,
+              }))}
               xKey="subject"
               yKeys={['count']}
-              height={320}
-              colors={['#6366f1']}
+              height={220}
+              colors={['#E11D3A']}
               showGrid
               showTooltip
             />
           ) : (
-            <div className="empty-state h-[320px]">
-              <BookOpen className="empty-state-icon" />
-              <h3 className="empty-state-title">No subject data</h3>
+            <div className="empty-state h-[220px]">
+              <BookOpen className="empty-state-icon w-10 h-10" />
+              <h3 className="empty-state-title text-base">No subject data</h3>
             </div>
           )}
         </Card>
 
-        <Card>
-          <h2 className="section-title mb-4">Top Categories</h2>
+        <Card padding="sm">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3 px-1">Top Categories</h2>
           {topCategories?.length > 0 ? (
             <Chart
               type="pie"
-              data={topCategories.slice(0, 8).map((c) => ({ category: c._id, count: c.quizCount }))}
+              data={topCategories.slice(0, 6).map((c) => ({ category: c._id, count: c.quizCount }))}
               xKey="category"
               yKeys={['count']}
-              height={320}
-              colors={['#6366f1', '#a855f7', '#22c55e', '#f59e0b', '#ef4444', '#06b6d4', '#ec4899', '#84cc16']}
+              height={220}
+              colors={['#E11D3A', '#FF4757', '#FB923C', '#FFA3AE', '#22c55e', '#38bdf8']}
               showLegend
               showTooltip
             />
           ) : (
-            <div className="empty-state h-[320px]">
-              <Target className="empty-state-icon" />
-              <h3 className="empty-state-title">No category data</h3>
+            <div className="empty-state h-[220px]">
+              <Target className="empty-state-icon w-10 h-10" />
+              <h3 className="empty-state-title text-base">No category data</h3>
             </div>
           )}
         </Card>
 
-        <Card>
-          <h2 className="section-title mb-4">Difficulty Distribution</h2>
+        <Card padding="sm">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3 px-1">Difficulty Distribution</h2>
           {difficultyDistribution?.length > 0 ? (
             <Chart
               type="pie"
@@ -565,15 +626,15 @@ export default function PlatformStatistics() {
               }))}
               xKey="difficulty"
               yKeys={['count']}
-              height={320}
+              height={220}
               colors={['#22c55e', '#f59e0b', '#ef4444']}
               showLegend
               showTooltip
             />
           ) : (
-            <div className="empty-state h-[320px]">
-              <Award className="empty-state-icon" />
-              <h3 className="empty-state-title">No difficulty data</h3>
+            <div className="empty-state h-[220px]">
+              <Award className="empty-state-icon w-10 h-10" />
+              <h3 className="empty-state-title text-base">No difficulty data</h3>
             </div>
           )}
         </Card>

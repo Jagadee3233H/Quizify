@@ -143,22 +143,24 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors duration-200">
+    <div className="min-h-screen transition-colors duration-200">
       <Header />
 
       <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Welcome Hero Banner */}
-        <Card className="bg-gradient-to-br from-primary-600 via-primary-700 to-secondary-700 border-0 text-white">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <Card variant="gradient" className="relative overflow-hidden">
+          <div className="pointer-events-none absolute -top-20 -right-16 w-72 h-72 rounded-full bg-[#FFA3AE]/25 blur-3xl animate-float-slow" />
+          <div className="pointer-events-none absolute -bottom-24 left-1/3 w-64 h-64 rounded-full bg-[#FF4757]/25 blur-3xl animate-float-slow" style={{ animationDelay: '2s' }} />
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-sm font-medium">
-                <Sparkles className="w-4 h-4" />
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-sm font-medium border border-white/20">
+                <Sparkles className="w-4 h-4 text-[#FFE8EB]" />
                 Quizify Workspace Home
               </div>
               <h1 className="text-3xl sm:text-4xl font-display font-bold">
                 Welcome back, {formatDisplayName(user?.name?.split(' ')[0], 'User')}!
               </h1>
-              <p className="text-primary-100 max-w-2xl">
+              <p className="text-[#FFE8EB] max-w-2xl">
                 You are signed in as <span className="font-semibold capitalize text-white">{user?.role || 'student'}</span>. Jump straight into your dashboard, launch a quiz, or join a live session below.
               </p>
               <div className="flex flex-wrap gap-3 pt-2">
@@ -168,7 +170,7 @@ export default function Home() {
                   </Button>
                 </Link>
                 <Link to={user?.role === 'host' ? '/host/profile' : user?.role === 'admin' ? '/admin/profile' : '/profile'}>
-                  <Button variant="outline" size="lg" className="border-white text-white hover:bg-white/10" leftIcon={<User className="w-5 h-5" />}>
+                  <Button variant="outlineLight" size="lg" leftIcon={<User className="w-5 h-5" />}>
                     My Profile
                   </Button>
                 </Link>
@@ -176,12 +178,12 @@ export default function Home() {
             </div>
 
             {/* Quick Live PIN Join Box */}
-            <div className="bg-white/10 backdrop-blur rounded-2xl p-5 w-full lg:w-80 border border-white/15">
+            <div className="bg-white/12 backdrop-blur-md rounded-2xl p-5 w-full lg:w-80 border border-white/20 shadow-lg">
               <div className="flex items-center gap-2 mb-2">
-                <Hash className="w-5 h-5 text-primary-200" />
+                <Hash className="w-5 h-5 text-[#FFE8EB]" />
                 <h2 className="font-semibold text-lg">Join Live Session</h2>
               </div>
-              <p className="text-xs text-primary-100 mb-4">Enter a 6-digit Join Code to enter a live competition.</p>
+              <p className="text-xs text-[#FFE8EB]/90 mb-4">Enter a 6-digit Join Code to enter a live competition.</p>
               <form onSubmit={handleJoinLive} className="space-y-3">
                 <input
                   type="text"
@@ -212,9 +214,10 @@ export default function Home() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {quickActions.map((item) => (
               <Link key={item.href} to={item.href} className="block group">
-                <Card hover className="h-full flex flex-col justify-between">
+                <Card hover className="relative h-full flex flex-col justify-between">
+                  <span className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#8F0417] via-[#E11D3A] to-[#FF4757] transform origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
                   <div>
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${badgeColors[item.color]}`}>
+                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 ${badgeColors[item.color]}`}>
                       <item.icon className="w-6 h-6" />
                     </div>
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">

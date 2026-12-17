@@ -120,7 +120,7 @@ export default function HostDashboard() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-wider text-primary-600 dark:text-primary-400">
+          <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
             Host
           </p>
           <h1 className="text-2xl font-display font-bold text-gray-900 dark:text-gray-100">
@@ -145,23 +145,32 @@ export default function HostDashboard() {
       {/* Stats Grid */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { icon: FileQuestion, label: 'Total Quizzes', key: 'totalQuizzes', colorClass: 'bg-primary-100 text-primary-600' },
-          { icon: BookOpen, label: 'Published', key: 'publishedQuizzes', colorClass: 'bg-success-100 text-success-600' },
-          { icon: TrendingUp, label: 'Total Attempts', key: 'totalAttempts', colorClass: 'bg-primary-100 text-primary-600' },
-          { icon: Zap, label: 'Active Live Sessions', key: 'activeLiveSessions', colorClass: 'bg-error-100 text-error-600' },
-        ].map((stat) => (
-          <Card key={stat.key} hover>
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-500">{stat.label}</p>
-                <p className="text-3xl font-bold text-gray-900 mt-1">{dashboardData?.[stat.key] ?? 0}</p>
+          { icon: FileQuestion, label: 'Total Quizzes', key: 'totalQuizzes' },
+          { icon: BookOpen, label: 'Published', key: 'publishedQuizzes' },
+          { icon: TrendingUp, label: 'Total Attempts', key: 'totalAttempts' },
+          { icon: Zap, label: 'Active Live Sessions', key: 'activeLiveSessions' },
+        ].map((stat) => {
+          const colorMap = {
+            totalQuizzes: 'primary',
+            publishedQuizzes: 'success',
+            totalAttempts: 'primary',
+            activeLiveSessions: 'error',
+          };
+          const color = colorMap[stat.key] || 'gray';
+          return (
+            <Card key={stat.key} hover>
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-500">{stat.label}</p>
+                  <p className="text-3xl font-bold text-gray-900 mt-1">{dashboardData?.[stat.key] ?? 0}</p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#160C0F] flex items-center justify-center">
+                  <stat.icon className="w-6 h-6 text-[#8F0417]" />
+                </div>
               </div>
-              <div className={`w-12 h-12 rounded-xl ${stat.colorClass} flex items-center justify-center`}>
-                <stat.icon className="w-6 h-6" />
-              </div>
-            </div>
-          </Card>
-        ))}
+            </Card>
+          );
+        })}
       </div>
 
       {/* Interactive Feature Cards Row 1 */}
@@ -442,28 +451,28 @@ export default function HostDashboard() {
         {/* Performance Chart */}
         <div className="space-y-6">
           {/* Performance Trend */}
-          <Card>
-            <h2 className="section-title mb-4">Performance Trend</h2>
+          <Card padding="sm">
+            <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3 px-1">Performance Trend</h2>
             {performanceData?.recentPerformance?.length > 0 ? (
               <Chart
-                type="line"
-                data={performanceData.recentPerformance.slice(-10).map((p, i) => ({
+                type="area"
+                data={performanceData.recentPerformance.slice(-10).map((p) => ({
                   date: new Date(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
                   score: p.score,
                 }))}
                 xKey="date"
                 yKeys={['score']}
-                height={250}
-                colors={['#6366f1']}
+                height={215}
+                colors={['#E11D3A']}
                 curveType="natural"
                 showGrid
                 showTooltip
               />
             ) : (
-              <div className="empty-state h-[250px]">
-                <TrendingUp className="empty-state-icon" />
-                <h3 className="empty-state-title">No performance data</h3>
-                <p className="empty-state-description">No performance data available</p>
+              <div className="empty-state h-[215px]">
+                <TrendingUp className="empty-state-icon w-10 h-10" />
+                <h3 className="empty-state-title text-base">No performance data</h3>
+                <p className="empty-state-description text-xs">No performance data available</p>
               </div>
             )}
           </Card>

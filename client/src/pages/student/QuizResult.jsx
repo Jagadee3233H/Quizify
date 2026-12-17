@@ -92,8 +92,9 @@ export default function QuizResult() {
       </div>
 
       {/* Score Summary */}
-      <Card className="bg-gradient-to-br from-primary-600 via-primary-700 to-secondary-700 text-white border-0">
-        <div className="grid lg:grid-cols-4 gap-6 p-2">
+      <Card variant="gradient" className="relative overflow-hidden">
+        <div className="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFA3AE]/20 blur-3xl" />
+        <div className="relative z-10 grid lg:grid-cols-4 gap-6 p-2">
           <div className="lg:col-span-2">
             <div className="flex items-center gap-2 mb-2">
               <Badge variant={passed ? 'success' : 'error'} className="text-white bg-white/20">
@@ -107,7 +108,7 @@ export default function QuizResult() {
               <span className="text-5xl font-bold">{percentage}%</span>
               <span className="text-xl opacity-80">{marksObtained} / {totalMarks} marks</span>
             </div>
-            <p className="text-primary-100">
+            <p className="text-[#FFE8EB]">
               {passed
                 ? 'Great job! You have a good understanding of this topic.'
                 : 'Keep practicing! Review the explanations and incorrect answers to improve.'}
