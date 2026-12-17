@@ -3,6 +3,7 @@ import { useAuth } from './context/AuthContext';
 import { StudentLayout, HostLayout, AdminLayout, AuthLayout, PageTransition, RouteProgressBar } from './components/layout/index.js';
 import RefreshScreen, { RefreshLogo } from './components/ui/RefreshScreen';
 import ProtectedRoute from './routes/ProtectedRoute';
+import GuestRoute from './routes/GuestRoute';
 import { roleGuards } from './routes/roleGuards';
 
 // Pages - Auth
@@ -21,6 +22,7 @@ import QuizAttempt from './pages/student/QuizAttempt';
 import QuizResult from './pages/student/QuizResult';
 import QuizHistory from './pages/student/QuizHistory';
 import PerformanceAnalytics from './pages/student/PerformanceAnalytics';
+import Leaderboard from './pages/student/Leaderboard';
 import StudentProfile from './pages/student/StudentProfile';
 
 // Pages - Host
@@ -88,10 +90,10 @@ function AppRoutes() {
 
       {/* Auth Layout Routes */}
       <Route element={<AuthLayout />}>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/admin/login" element={<AdminLogin />} />
-        <Route path="/admin/register" element={<AdminRegister />} />
+        <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
+        <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
+        <Route path="/admin/login" element={<GuestRoute><AdminLogin /></GuestRoute>} />
+        <Route path="/admin/register" element={<GuestRoute><AdminRegister /></GuestRoute>} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password/:token" element={<ResetPassword />} />
       </Route>
@@ -118,6 +120,7 @@ function AppRoutes() {
         <Route path="result/:attemptId" element={<QuizResult />} />
         <Route path="history" element={<QuizHistory />} />
         <Route path="analytics" element={<PerformanceAnalytics />} />
+        <Route path="leaderboard" element={<Leaderboard />} />
         <Route path="profile" element={<StudentProfile />} />
       </Route>
 

@@ -885,4 +885,79 @@ describe('Quizify API Integration Tests', () => {
     expect(filteredRes.body.data.activeLiveSessionsCount).toBe(1);
     expect(filteredRes.body.data.activeHosts[0].name).toBe('Host One');
   });
+
+  test('GET /api/student/leaderboard returns global and per-quiz rankings for students', async () => {
+    const studentId = '507f1f77bcf86cd799439022';
+    const otherId = '507f1f77bcf86cd799439023';
+    const quizObjId = '507f1f77bcf86cd799439031';
+    const studentToken = generateToken({ id: studentId, role: 'student' });
+
+    mockUserModel.findById.mockReturnValue(
+      makeChain({ _id: studentId, id: studentId, role: 'student', isActive: true })
+    );
+    mockQuizAttemptModel.aggregate.mockResolvedValueOnce([
+      {
+        _id: otherId,
+        averageScore: 92,
+        bestScore: 95,
+        quizzesCompleted: 3,
+        totalAttempts: 4,
+        totalMarksObtained: 75,
+        student: { name: 'top learner' },
+      },
+      {
+        _id: studentId,
+        averageScore: 80,
+        bestScore: 85,
+        quizzesCompleted: 2,
+        totalAttempts: 2,
+        totalMarksObtained: 40,
+        student: { name: 'aarav sharma' },
+      },
+    ]);
+    mockQuizModel.find.mockReturnValue(
+      makeChain([{ _id: quizObjId, title: 'Python Basics', subject: 'Python', category: 'Programming' }])
+    );
+
+    const globalRes = await request(app)
+      .get('/api/student/leaderboard')
+      .set('Authorization', `Bearer ${studentToken}`);
+
+    expect(globalRes.status).toBe(200);
+    expect(globalRes.body.data.scope).toBe('global');
+    expect(globalRes.body.data.totalParticipants).toBe(2);
+    expect(globalRes.body.data.myEntry).toMatchObject({ rank: 2, name: 'Aarav Sharma', isCurrentUser: true });
+    expect(globalRes.body.data.leaderboard[0]).toMatchObject({ rank: 1, name: 'Top Learner', averageScore: 92 });
+
+    // Per-quiz leaderboard
+    mockUserModel.findById.mockReturnValue(
+      makeChain({ _id: studentId, id: studentId, role: 'student', isActive: true })
+    );
+    mockQuizModel.findById.mockReturnValue(
+      makeChain({ _id: quizObjId, title: 'Python Basics', subject: 'Python', category: 'Programming', isPublished: true })
+    );
+    mockQuizAttemptModel.aggregate.mockResolvedValueOnce([
+      {
+        _id: studentId,
+        bestScore: 85,
+        marksObtained: 17,
+        totalMarks: 20,
+        timeTaken: 120,
+        totalAttempts: 1,
+        student: { name: 'aarav sharma' },
+      },
+    ]);
+    mockQuizModel.find.mockReturnValue(
+      makeChain([{ _id: quizObjId, title: 'Python Basics', subject: 'Python', category: 'Programming' }])
+    );
+
+    const quizRes = await request(app)
+      .get(`/api/student/leaderboard?quizId=${quizObjId}`)
+      .set('Authorization', `Bearer ${studentToken}`);
+
+    expect(quizRes.status).toBe(200);
+    expect(quizRes.body.data.scope).toBe('quiz');
+    expect(quizRes.body.data.quiz.title).toBe('Python Basics');
+    expect(quizRes.body.data.leaderboard[0]).toMatchObject({ rank: 1, bestScore: 85, marksObtained: 17, totalMarks: 20 });
+  });
 });

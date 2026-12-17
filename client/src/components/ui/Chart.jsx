@@ -38,6 +38,8 @@ const Chart = forwardRef(
     tooltipFormatter,
     curveType = 'natural',
     stackOffset,
+    barSize,
+    xAxisTickFormatter,
     className = '',
     ...props
   }, ref) => {
@@ -45,6 +47,7 @@ const Chart = forwardRef(
 
     const CustomTooltip = ({ active, payload, label }) => {
       if (active && payload && payload.length) {
+        if (payload[0]?.payload?.__empty) return null;
         const heading = label || payload[0]?.name || payload[0]?.payload?.[xKey] || '';
         return (
           <div className="bg-white dark:bg-[#160C0F] rounded-lg shadow-lg border border-gray-100 dark:border-primary-900/50 p-3 min-w-[140px]">
@@ -99,6 +102,7 @@ const Chart = forwardRef(
           tickLine={false}
           axisLine={{ stroke: '#9ca3af', strokeOpacity: 0.3 }}
           interval={0}
+          tickFormatter={xAxisTickFormatter}
           label={xAxisLabel ? { value: xAxisLabel, position: 'insideBottom', offset: -6, fontSize: 11, fill: '#9ca3af' } : undefined}
         />
         <YAxis
@@ -186,6 +190,7 @@ const Chart = forwardRef(
                 key={key}
                 dataKey={key}
                 fill={colors[index % colors.length]}
+                barSize={barSize}
                 radius={[4, 4, 0, 0]}
                 name={key}
                 stackId={stackOffset ? 'stack' : undefined}

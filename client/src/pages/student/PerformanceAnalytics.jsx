@@ -9,6 +9,27 @@ import Button from '../../components/ui/Button';
 import Chart from '../../components/ui/Chart';
 import { getTimeAgo } from '../../utils/helpers';
 
+const FIXED_BAR_WIDTH = 16;
+const FIXED_BAR_STEP = 68;
+const MIN_BAR_SLOTS = 6;
+const CHART_AXIS_OFFSET = 48;
+
+function buildFixedBarChartProps(items, xKey, yKey) {
+  const slotCount = Math.max(items.length, MIN_BAR_SLOTS);
+  const paddedData = [...items];
+  for (let i = items.length; i < slotCount; i++) {
+    paddedData.push({
+      [xKey]: `__empty_${i}`,
+      [yKey]: null,
+      __empty: true,
+    });
+  }
+  return {
+    data: paddedData,
+    width: slotCount * FIXED_BAR_STEP + CHART_AXIS_OFFSET,
+  };
+}
+
 export default function PerformanceAnalytics() {
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -93,6 +114,18 @@ export default function PerformanceAnalytics() {
     (best, cur) => (!best || cur.averageScore > best.averageScore ? cur : best),
     null
   );
+
+  const subjectChartItems = subjectWisePerformance.slice(0, 8).map((s) => ({
+    subject: s.subject?.length > 10 ? `${s.subject.slice(0, 10)}…` : s.subject,
+    score: s.averageScore,
+  }));
+  const subjectBarConfig = buildFixedBarChartProps(subjectChartItems, 'subject', 'score');
+
+  const monthlyChartItems = participationHistory.slice(-12).map((p) => ({
+    month: p.month,
+    attempts: p.attempts,
+  }));
+  const monthlyBarConfig = buildFixedBarChartProps(monthlyChartItems, 'month', 'attempts');
 
   return (
     <div className="max-w-6xl mx-auto space-y-5">
@@ -218,20 +251,22 @@ export default function PerformanceAnalytics() {
             <Badge variant="secondary">{subjectWisePerformance.length} Subjects</Badge>
           </div>
           {subjectWisePerformance.length > 0 ? (
-            <Chart
-              type="bar"
-              data={subjectWisePerformance.slice(0, 8).map((s) => ({
-                subject: s.subject?.length > 10 ? `${s.subject.slice(0, 10)}…` : s.subject,
-                score: s.averageScore,
-              }))}
-              xKey="subject"
-              yKeys={['score']}
-              height={220}
-              colors={['#FF4757']}
-              showGrid
-              showTooltip
-              tooltipFormatter={(value) => `${value}%`}
-            />
+            <div className="overflow-x-auto">
+              <Chart
+                type="bar"
+                data={subjectBarConfig.data}
+                width={subjectBarConfig.width}
+                xKey="subject"
+                yKeys={['score']}
+                height={220}
+                barSize={FIXED_BAR_WIDTH}
+                xAxisTickFormatter={(val) => (typeof val === 'string' && val.startsWith('__empty_') ? '' : val)}
+                colors={['#FF4757']}
+                showGrid
+                showTooltip
+                tooltipFormatter={(value) => `${value}%`}
+              />
+            </div>
           ) : (
             <div className="empty-state h-[220px]">
               <Award className="empty-state-icon w-10 h-10" />
@@ -246,19 +281,21 @@ export default function PerformanceAnalytics() {
             <Badge variant="outline">Last 12 Months</Badge>
           </div>
           {participationHistory.length > 0 ? (
-            <Chart
-              type="bar"
-              data={participationHistory.slice(-12).map((p) => ({
-                month: p.month,
-                attempts: p.attempts,
-              }))}
-              xKey="month"
-              yKeys={['attempts']}
-              height={220}
-              colors={['#8F0417']}
-              showGrid
-              showTooltip
-            />
+            <div className="overflow-x-auto">
+              <Chart
+                type="bar"
+                data={monthlyBarConfig.data}
+                width={monthlyBarConfig.width}
+                xKey="month"
+                yKeys={['attempts']}
+                height={220}
+                barSize={FIXED_BAR_WIDTH}
+                xAxisTickFormatter={(val) => (typeof val === 'string' && val.startsWith('__empty_') ? '' : val)}
+                colors={['#8F0417']}
+                showGrid
+                showTooltip
+              />
+            </div>
           ) : (
             <div className="empty-state h-[220px]">
               <Calendar className="empty-state-icon w-10 h-10" />

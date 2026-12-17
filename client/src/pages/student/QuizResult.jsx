@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle, XCircle, MinusCircle, Award, Clock, Target, Download, Share2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle, XCircle, MinusCircle, Award, Clock, Target, Download, Share2, Trophy } from 'lucide-react';
 import { studentApi } from '../../services/studentApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
@@ -304,6 +304,13 @@ export default function QuizResult() {
             View History
           </Button>
         </Link>
+        {quiz?._id && (
+          <Link to={`/leaderboard?quizId=${quiz._id}`}>
+            <Button variant="outline" leftIcon={<Trophy className="w-4 h-4" />}>
+              Quiz Leaderboard
+            </Button>
+          </Link>
+        )}
       </div>
     </div>
   );

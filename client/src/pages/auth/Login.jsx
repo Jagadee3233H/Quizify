@@ -131,13 +131,10 @@ export default function Login() {
       </div>
 
       <div className="mt-8">
-        <div className="relative">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-gray-200" />
-          </div>
-          <div className="relative flex justify-center text-sm">
-            <span className="px-4 bg-white text-gray-500">Or continue with</span>
-          </div>
+        <div className="flex items-center gap-3">
+          <div className="flex-1 border-t border-gray-200 dark:border-primary-900/50" />
+          <span className="text-sm text-gray-500 dark:text-gray-400">Or continue with</span>
+          <div className="flex-1 border-t border-gray-200 dark:border-primary-900/50" />
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-3">

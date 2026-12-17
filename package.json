@@ -16,7 +16,8 @@
     "start": "npm run start --workspace=server",
     "lint": "npm run lint --workspaces --if-present",
     "format": "npm run format --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

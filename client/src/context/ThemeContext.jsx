@@ -20,6 +20,8 @@ export function ThemeProvider({ children }) {
 
   const themeRef = useRef(theme);
   themeRef.current = theme;
+  const activeTransitionRef = useRef(null);
+  const transitionSeqRef = useRef(0);
 
   useEffect(() => {
     applyThemeToDom(theme);
@@ -39,6 +41,16 @@ export function ThemeProvider({ children }) {
       return;
     }
 
+    // Cancel any in-flight view transition cleanly before starting a new one
+    if (activeTransitionRef.current) {
+      try {
+        activeTransitionRef.current.skipTransition();
+      } catch {
+        // Ignore if already finished
+      }
+      activeTransitionRef.current = null;
+    }
+
     let x = window.innerWidth - 48;
     let y = 32;
     if (event?.currentTarget && typeof event.currentTarget.getBoundingClientRect === 'function') {
@@ -56,35 +68,53 @@ export function ThemeProvider({ children }) {
     );
 
     const root = window.document.documentElement;
-    root.classList.add('theme-transitioning');
+    const isDarkToLight = nextTheme === 'light';
+    const seq = ++transitionSeqRef.current;
 
     const transition = document.startViewTransition(() => {
+      root.classList.remove('theme-transition-reverse');
+      root.classList.add('theme-transitioning');
+      if (isDarkToLight) {
+        root.classList.add('theme-transition-reverse');
+      }
       applyThemeToDom(nextTheme);
       flushSync(() => {
         setTheme(nextTheme);
       });
     });
+    activeTransitionRef.current = transition;
+
+    const clipPathFrames = isDarkToLight
+      ? [
+          `circle(${endRadius}px at ${x}px ${y}px)`,
+          `circle(0px at ${x}px ${y}px)`,
+        ]
+      : [
+          `circle(0px at ${x}px ${y}px)`,
+          `circle(${endRadius}px at ${x}px ${y}px)`,
+        ];
 
     transition.ready
       .then(() => {
         root.animate(
+          { clipPath: clipPathFrames },
           {
-            clipPath: [
-              `circle(0px at ${x}px ${y}px)`,
-              `circle(${endRadius}px at ${x}px ${y}px)`,
-            ],
-          },
-          {
-            duration: 560,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            pseudoElement: '::view-transition-new(root)',
+            duration: 500,
+            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+            fill: 'forwards',
+            pseudoElement: isDarkToLight
+              ? '::view-transition-old(root)'
+              : '::view-transition-new(root)',
           }
         );
       })
       .catch(() => {});
 
     transition.finished.finally(() => {
-      root.classList.remove('theme-transitioning');
+      if (transitionSeqRef.current === seq) {
+        root.classList.remove('theme-transitioning', 'theme-transition-reverse');
+        activeTransitionRef.current = null;
+      }
     });
   }, []);
 

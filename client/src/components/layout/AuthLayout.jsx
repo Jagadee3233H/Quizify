@@ -10,9 +10,15 @@ const AuthLayout = () => {
     <div className="min-h-screen flex transition-colors duration-200">
       <div className="hidden lg:flex lg:w-1/2 ruby-gradient-hero p-12 flex-col justify-between relative overflow-hidden">
         <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-10" />
-        {/* Ambient Ruby & Rose glow orbs */}
-        <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-[#FF4757]/30 blur-3xl animate-float-slow" />
-        <div className="pointer-events-none absolute bottom-10 -right-20 w-80 h-80 rounded-full bg-[#FFA3AE]/25 blur-3xl animate-float-slow" style={{ animationDelay: '2s' }} />
+        {/* Ambient Ruby & Rose glow orbs (soft radial gradients without heavy GPU blur) */}
+        <div
+          className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(255, 71, 87, 0.35) 0%, rgba(255, 71, 87, 0) 70%)' }}
+        />
+        <div
+          className="pointer-events-none absolute bottom-10 -right-20 w-80 h-80 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(255, 163, 174, 0.28) 0%, rgba(255, 163, 174, 0) 70%)' }}
+        />
 
         <div className="relative z-10">
           <Link to="/" className="group inline-flex items-center gap-2.5" aria-label="Quizify Home">

@@ -47,6 +47,7 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
     { name: 'Explore', href: '/explore', roles: ['student'] },
     { name: 'History', href: '/history', roles: ['student'] },
     { name: 'Analytics', href: '/analytics', roles: ['student'] },
+    { name: 'Leaderboard', href: '/leaderboard', roles: ['student'] },
     { name: 'My Quizzes', href: '/host/quizzes', roles: ['host'] },
     { name: 'Create Quiz', href: '/host/quizzes/create', roles: ['host'] },
     { name: 'Live Quiz', href: '/host/live', roles: ['host'] },

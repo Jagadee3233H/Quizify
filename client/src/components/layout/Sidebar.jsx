@@ -66,6 +66,7 @@ const Sidebar = ({
           { name: 'Explore Quizzes', href: '/explore', routePath: '/explore', icon: BookOpen },
           { name: 'Quiz History', href: '/history', routePath: '/history', icon: History },
           { name: 'Performance Analytics', href: '/analytics', routePath: '/analytics', icon: BarChart3 },
+          { name: 'Leaderboard', href: '/leaderboard', routePath: '/leaderboard', icon: Trophy },
         ],
       },
       {

@@ -157,6 +157,7 @@ DEFAULT_ADMIN_NAME=Platform Administrator
 - `GET /api/student/attempts/:id/result` - Get quiz result
 - `GET /api/student/history` - Quiz history
 - `GET /api/student/analytics` - Performance analytics
+- `GET /api/student/leaderboard` - Global and per-quiz student leaderboard
 
 ### Host
 - `GET /api/host/dashboard` - Host dashboard
@@ -251,6 +252,16 @@ DEFAULT_ADMIN_NAME=Platform Administrator
 - Helmet security headers
 - CORS configuration
 - Server-authoritative game state (no client trust)
+
+## Documentation & Demonstration
+
+- **SRS Document:** [docs/SRS_DOCUMENT.md](./docs/SRS_DOCUMENT.md)
+- **Phase 1 (Planning & Design):** [docs/PHASE_1_PLANNING_AND_DESIGN.md](./docs/PHASE_1_PLANNING_AND_DESIGN.md)
+- **Phase 2 (Development):** [docs/PHASE_2_DEVELOPMENT.md](./docs/PHASE_2_DEVELOPMENT.md)
+- **Phase 3 (Testing, Screenshots & Demonstration):** [docs/PHASE_3_TESTING_AND_DEMONSTRATION.md](./docs/PHASE_3_TESTING_AND_DEMONSTRATION.md)
+- **API & Database Docs:** [API_DOCUMENTATION.md](./API_DOCUMENTATION.md), [DATABASE_DOCUMENTATION.md](./DATABASE_DOCUMENTATION.md), [docs/Quizify.postman_collection.json](./docs/Quizify.postman_collection.json)
+- **Application Screenshots (29 screens):** [docs/screenshots/](./docs/screenshots/)
+- **Demonstration Video:** [docs/demo/quizify-demonstration.webm](./docs/demo/quizify-demonstration.webm)
 
 ## License
 

@@ -408,6 +408,30 @@ All protected endpoints require a valid JWT token in one of:
 }
 ```
 
+### GET `/student/leaderboard`
+**Get global or per-quiz student leaderboard**
+
+**Query Parameters:** `quizId` (optional ObjectId for per-quiz rankings), `limit` (optional, 1–50, default 20)
+
+**Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "scope": "global",
+    "quiz": null,
+    "totalParticipants": 25,
+    "myEntry": { "rank": 3, "name": "Aarav Sharma", "averageScore": 84, "bestScore": 95, "isCurrentUser": true },
+    "leaderboard": [
+      { "rank": 1, "studentId": "ObjectId", "name": "Top Learner", "averageScore": 92, "bestScore": 98, "quizzesCompleted": 4, "totalAttempts": 5 }
+    ],
+    "quizzes": [
+      { "_id": "ObjectId", "title": "Python Basics", "subject": "Python", "category": "Programming" }
+    ]
+  }
+}
+```
+
 ---
 
 ## Host Endpoints

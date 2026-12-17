@@ -8,6 +8,7 @@ import {
   getQuizResult,
   getQuizHistory,
   getPerformanceAnalytics,
+  getLeaderboard,
 } from '../controllers/studentController.js';
 import { protect, authorize } from '../middleware/authMiddleware.js';
 import { validateQuery } from '../middleware/validationMiddleware.js';
@@ -27,5 +28,6 @@ router.post('/attempts/:id/submit', submitQuizAttempt);
 router.get('/attempts/:id/result', getQuizResult);
 router.get('/history', getQuizHistory);
 router.get('/analytics', getPerformanceAnalytics);
+router.get('/leaderboard', getLeaderboard);
 
 export default router;

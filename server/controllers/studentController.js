@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import Quiz from '../models/Quiz.js';
 import Question from '../models/Question.js';
 import QuizAttempt from '../models/QuizAttempt.js';
@@ -5,7 +6,7 @@ import User from '../models/User.js';
 import ApiError from '../utils/ApiError.js';
 import ApiResponse from '../utils/ApiResponse.js';
 import asyncHandler from '../utils/asyncHandler.js';
-import { paginationHelper, shuffleArray, gradeQuestionAnswer, formatStudentOptions } from '../utils/helpers.js';
+import { paginationHelper, shuffleArray, gradeQuestionAnswer, formatStudentOptions, formatDisplayName } from '../utils/helpers.js';
 
 export const getDashboard = asyncHandler(async (req, res, next) => {
   const studentId = req.user.id;
@@ -492,5 +493,136 @@ export const getPerformanceAnalytics = asyncHandler(async (req, res, next) => {
       participationHistory,
       recentPerformance,
     }, 'Performance analytics fetched successfully')
+  );
+});
+
+export const getLeaderboard = asyncHandler(async (req, res) => {
+  const { quizId, limit = 20 } = req.query;
+  const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 50);
+  const currentUserId = req.user.id.toString();
+
+  let selectedQuiz = null;
+  let ranked = [];
+
+  if (quizId) {
+    if (!mongoose.Types.ObjectId.isValid(quizId)) {
+      throw new ApiError(400, 'Invalid quiz ID');
+    }
+
+    selectedQuiz = await Quiz.findById(quizId)
+      .select('title subject category difficulty totalMarks isPublished')
+      .lean();
+    if (!selectedQuiz) {
+      throw new ApiError(404, 'Quiz not found');
+    }
+    if (!selectedQuiz.isPublished) {
+      throw new ApiError(403, 'Quiz is not published');
+    }
+
+    const rows = await QuizAttempt.aggregate([
+      { $match: { quizId: new mongoose.Types.ObjectId(quizId), status: 'completed' } },
+      { $sort: { percentage: -1, marksObtained: -1, timeTaken: 1, submittedAt: 1 } },
+      {
+        $group: {
+          _id: '$studentId',
+          bestScore: { $first: '$percentage' },
+          marksObtained: { $first: '$marksObtained' },
+          totalMarks: { $first: '$totalMarks' },
+          timeTaken: { $first: '$timeTaken' },
+          submittedAt: { $first: '$submittedAt' },
+          totalAttempts: { $sum: 1 },
+        },
+      },
+      {
+        $lookup: {
+          from: 'users',
+          localField: '_id',
+          foreignField: '_id',
+          as: 'student',
+        },
+      },
+      { $unwind: '$student' },
+      { $match: { 'student.isActive': true } },
+      { $sort: { bestScore: -1, marksObtained: -1, timeTaken: 1, submittedAt: 1 } },
+    ]);
+
+    ranked = rows.map((row, index) => ({
+      rank: index + 1,
+      studentId: row._id,
+      name: formatDisplayName(row.student?.name, 'Student'),
+      averageScore: row.bestScore,
+      bestScore: row.bestScore,
+      marksObtained: row.marksObtained,
+      totalMarks: row.totalMarks,
+      timeTaken: row.timeTaken || 0,
+      totalAttempts: row.totalAttempts,
+      quizzesCompleted: 1,
+      submittedAt: row.submittedAt,
+      isCurrentUser: row._id.toString() === currentUserId,
+    }));
+  } else {
+    const rows = await QuizAttempt.aggregate([
+      { $match: { status: 'completed' } },
+      {
+        $group: {
+          _id: '$studentId',
+          totalAttempts: { $sum: 1 },
+          uniqueQuizzes: { $addToSet: '$quizId' },
+          avgPercentage: { $avg: '$percentage' },
+          bestScore: { $max: '$percentage' },
+          totalMarksObtained: { $sum: '$marksObtained' },
+          lastSubmittedAt: { $max: '$submittedAt' },
+        },
+      },
+      {
+        $lookup: {
+          from: 'users',
+          localField: '_id',
+          foreignField: '_id',
+          as: 'student',
+        },
+      },
+      { $unwind: '$student' },
+      { $match: { 'student.isActive': true, 'student.role': 'student' } },
+      {
+        $addFields: {
+          averageScore: { $round: ['$avgPercentage', 0] },
+          quizzesCompleted: { $size: '$uniqueQuizzes' },
+        },
+      },
+      { $sort: { averageScore: -1, bestScore: -1, totalAttempts: -1, totalMarksObtained: -1 } },
+    ]);
+
+    ranked = rows.map((row, index) => ({
+      rank: index + 1,
+      studentId: row._id,
+      name: formatDisplayName(row.student?.name, 'Student'),
+      averageScore: row.averageScore,
+      bestScore: row.bestScore,
+      quizzesCompleted: row.quizzesCompleted,
+      totalAttempts: row.totalAttempts,
+      totalMarksObtained: row.totalMarksObtained,
+      submittedAt: row.lastSubmittedAt,
+      isCurrentUser: row._id.toString() === currentUserId,
+    }));
+  }
+
+  const quizzes = await Quiz.find({ isPublished: true })
+    .select('_id title subject category')
+    .sort({ title: 1 })
+    .limit(100)
+    .lean();
+
+  const myEntry = ranked.find((entry) => entry.isCurrentUser) || null;
+
+  res.status(200).json(
+    new ApiResponse(200, {
+      scope: quizId ? 'quiz' : 'global',
+      quiz: selectedQuiz,
+      totalParticipants: ranked.length,
+      myEntry,
+      leaderboard: ranked.slice(0, parsedLimit),
+      quizzes,
+    }, 'Leaderboard fetched successfully')
   );
 });

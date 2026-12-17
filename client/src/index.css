@@ -17,11 +17,15 @@
   }
 
   html {
-    @apply scroll-smooth;
+    @apply scroll-smooth bg-[#FFF5F7];
+  }
+
+  html.dark {
+    background-color: #0D0507;
   }
 
   body {
-    @apply bg-[#FFF5F7] text-gray-900 dark:bg-[#0D0507] dark:text-gray-100 antialiased transition-colors duration-300;
+    @apply min-h-screen bg-[#FFF5F7] text-gray-900 dark:bg-[#0D0507] dark:text-gray-100 antialiased transition-colors duration-300;
     background-image: radial-gradient(
       circle farthest-corner at 50% 30%,
       #FFFFFF 0%,
@@ -29,7 +33,7 @@
       #FFC7CF 68%,
       #FFA3AE 100%
     );
-    background-attachment: fixed;
+    background-repeat: no-repeat;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -666,6 +670,14 @@
 
 ::view-transition-new(root) {
   z-index: 9999;
+}
+
+html.theme-transition-reverse::view-transition-old(root) {
+  z-index: 9999;
+}
+
+html.theme-transition-reverse::view-transition-new(root) {
+  z-index: 1;
 }
 
 html.theme-transitioning,

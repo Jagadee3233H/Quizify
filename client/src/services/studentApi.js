@@ -9,4 +9,5 @@ export const studentApi = {
   getQuizResult: (attemptId) => api.get(`/student/attempts/${attemptId}/result`),
   getQuizHistory: (params) => api.get('/student/history', { params }),
   getPerformanceAnalytics: (params) => api.get('/student/analytics', { params }),
+  getLeaderboard: (params) => api.get('/student/leaderboard', { params }),
 };
