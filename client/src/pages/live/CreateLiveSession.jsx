@@ -67,7 +67,6 @@ const settingsOptions = [
   { key: 'enablePowerUps', label: 'Enable Power-Ups', description: 'Let players use 2X Points, 50-50, and Time Freeze' },
   { key: 'speedBonus', label: 'Speed Bonus Points', description: 'Reward faster correct answers with up to +50% bonus marks' },
   { key: 'useQuestionTimers', label: 'Use Per-Question Timers', description: 'Use individual question timers instead of a fixed timer' },
-  { key: 'useNameFactory', label: 'Name Factory', description: 'Auto-generate fun classroom-safe nicknames for guests' },
 ];
 
 export default function CreateLiveSession() {
@@ -91,7 +90,6 @@ export default function CreateLiveSession() {
       enablePowerUps: true,
       speedBonus: true,
       useQuestionTimers: false,
-      useNameFactory: false,
     },
   });
 
@@ -115,6 +113,27 @@ export default function CreateLiveSession() {
   };
 
   const selectedMode = form.watch('mode');
+  const selectedQuizId = form.watch('quizId');
+
+  useEffect(() => {
+    if (!selectedQuizId || selectedMode === 'test') return;
+    const quiz = quizzes.find((q) => q._id === selectedQuizId);
+    if (!quiz) return;
+    form.setValue('shuffleQuestions', Boolean(quiz.shuffleQuestions), { shouldDirty: true });
+    form.setValue('shuffleOptions', Boolean(quiz.shuffleOptions), { shouldDirty: true });
+  }, [selectedQuizId, selectedMode, quizzes, form]);
+
+  const handleSelectMode = (modeValue) => {
+    form.setValue('mode', modeValue, { shouldDirty: true });
+    if (modeValue === 'test') {
+      form.setValue('shuffleQuestions', true, { shouldDirty: true });
+      form.setValue('shuffleOptions', true, { shouldDirty: true });
+      form.setValue('enablePowerUps', false, { shouldDirty: true });
+      form.setValue('speedBonus', false, { shouldDirty: true });
+      form.setValue('showCorrectAnswer', false, { shouldDirty: true });
+      form.setValue('showLeaderboard', false, { shouldDirty: true });
+    }
+  };
 
   const onSubmit = async (data) => {
     if (!data.quizId) {
@@ -136,7 +155,6 @@ export default function CreateLiveSession() {
           enablePowerUps: data.enablePowerUps,
           speedBonus: data.speedBonus,
           useQuestionTimers: data.useQuestionTimers,
-          useNameFactory: data.useNameFactory,
         },
       };
       if (data.questionTimeLimit) {
@@ -162,7 +180,7 @@ export default function CreateLiveSession() {
     );
   }
 
-  const selectedQuiz = quizzes.find(q => q._id === form.watch('quizId'));
+  const selectedQuiz = quizzes.find(q => q._id === selectedQuizId);
 
   return (
     <div className="space-y-6">
@@ -226,7 +244,7 @@ export default function CreateLiveSession() {
                     <button
                       type="button"
                       key={mode.value}
-                      onClick={() => form.setValue('mode', mode.value)}
+                      onClick={() => handleSelectMode(mode.value)}
                       className={`text-left p-4 rounded-xl border-2 transition-all ${
                         active ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'
                       }`}
@@ -295,8 +313,8 @@ export default function CreateLiveSession() {
                       <input
                         type="checkbox"
                         disabled={lockedByTest}
-                        checked={form.watch(setting.key)}
-                        onChange={(e) => form.setValue(setting.key, e.target.checked)}
+                        checked={Boolean(form.watch(setting.key))}
+                        onChange={(e) => form.setValue(setting.key, e.target.checked, { shouldDirty: true })}
                         className="w-5 h-5 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
                       />
                     </label>

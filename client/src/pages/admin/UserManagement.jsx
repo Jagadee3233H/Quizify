@@ -517,24 +517,34 @@ export default function UserManagement() {
           <p className="text-center text-gray-500 py-8">Loading activity...</p>
         ) : userActivity ? (
           <div className="space-y-5">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
-                <p className="text-xs text-gray-500">Completed Quizzes</p>
-                <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{userActivity.summary?.completedAttempts ?? 0}</p>
-              </div>
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
-                <p className="text-xs text-gray-500">Avg Score</p>
-                <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{userActivity.summary?.averageScore ?? 0}%</p>
-              </div>
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
-                <p className="text-xs text-gray-500">Live Participations</p>
-                <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{userActivity.summary?.liveParticipationCount ?? 0}</p>
-              </div>
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
-                <p className="text-xs text-gray-500">Quizzes Created</p>
-                <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{userActivity.summary?.createdQuizzesCount ?? 0}</p>
-              </div>
-            </div>
+            {(() => {
+              const isHostUser = userActivity.user?.role === 'host';
+              const liveCount = isHostUser
+                ? (userActivity.summary?.hostedSessionsCount ?? 0) + (userActivity.summary?.liveParticipationCount ?? 0)
+                : (userActivity.summary?.liveParticipationCount ?? 0);
+              return (
+                <div className={`grid grid-cols-1 gap-3 ${isHostUser ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+                  <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
+                    <p className="text-xs text-gray-500">Completed Quizzes</p>
+                    <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{userActivity.summary?.completedAttempts ?? 0}</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
+                    <p className="text-xs text-gray-500">Avg Score</p>
+                    <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{userActivity.summary?.averageScore ?? 0}%</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
+                    <p className="text-xs text-gray-500">{isHostUser ? 'Live Sessions' : 'Live Participations'}</p>
+                    <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{liveCount}</p>
+                  </div>
+                  {isHostUser && (
+                    <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800">
+                      <p className="text-xs text-gray-500">Quizzes Created</p>
+                      <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{userActivity.summary?.createdQuizzesCount ?? 0}</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {userActivity.recentAttempts?.length > 0 && (
               <div>
@@ -553,7 +563,7 @@ export default function UserManagement() {
               </div>
             )}
 
-            {userActivity.createdQuizzes?.length > 0 && (
+            {userActivity.user?.role === 'host' && userActivity.createdQuizzes?.length > 0 && (
               <div>
                 <h4 className="font-semibold text-gray-900 dark:text-gray-100 mb-2">Created Quizzes</h4>
                 <div className="space-y-2 max-h-48 overflow-y-auto">

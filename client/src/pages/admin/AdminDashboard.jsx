@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, BookOpen, Award, Zap, TrendingUp, Clock, Download, Filter, ChevronDown, CheckCircle } from 'lucide-react';
+import { Users, BookOpen, Award, Zap, TrendingUp, Clock, CheckCircle } from 'lucide-react';
 import { adminApi } from '../../services/adminApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
-import Chart from '../../components/ui/Chart';
 import Loader from '../../components/ui/Loader';
 import Table from '../../components/ui/Table';
 import { getTimeAgo, formatDisplayName } from '../../utils/helpers';
@@ -94,37 +93,9 @@ export default function AdminDashboard() {
         ))}
       </div>
 
-      {/* Charts & Recent Activity */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* User Growth Chart */}
-        <Card className="lg:col-span-2">
-          <h2 className="section-title mb-4">User Growth</h2>
-          {dashboardData.userGrowth?.length > 0 ? (
-            <Chart
-              type="line"
-              data={dashboardData.userGrowth.map(u => ({
-                month: u._id,
-                users: u.count,
-              }))}
-              xKey="month"
-              yKeys={['users']}
-              height={300}
-              colors={['#E11D3A']}
-              curveType="natural"
-              showGrid
-              showTooltip
-            />
-          ) : (
-            <div className="empty-state h-[300px]">
-              <TrendingUp className="empty-state-icon" />
-              <h3 className="empty-state-title">No growth data available</h3>
-            </div>
-          )}
-        </Card>
-
-        {/* Quick Stats */}
-        <div className="space-y-4">
-          <Card>
+      {/* Platform Health & Quick Actions */}
+      <div className="grid lg:grid-cols-2 gap-6">
+        <Card>
             <h2 className="section-title mb-4">Platform Health</h2>
             <div className="space-y-3">
               <div className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-[#160C0F]">
@@ -219,7 +190,6 @@ export default function AdminDashboard() {
               </Link>
             </div>
           </Card>
-        </div>
       </div>
 
       {/* Recent Activity Tables */}

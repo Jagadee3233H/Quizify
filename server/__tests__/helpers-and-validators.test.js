@@ -7,6 +7,7 @@ import {
   calculatePercentage,
   paginationHelper,
   shuffleArray,
+  shuffleDistinctOrder,
   sanitizeHtml,
   gradeQuestionAnswer,
   generateFunGuestName,
@@ -47,6 +48,14 @@ describe('Server Helpers', () => {
     expect(input).toEqual([1, 2, 3, 4, 5, 6]);
     expect(shuffled).toHaveLength(input.length);
     expect([...shuffled].sort((a, b) => a - b)).toEqual(input);
+  });
+
+  test('shuffleDistinctOrder guarantees a different order when length > 1', () => {
+    const pair = ['q1', 'q2'];
+    for (let i = 0; i < 10; i++) {
+      expect(shuffleDistinctOrder(pair)).toEqual(['q2', 'q1']);
+    }
+    expect(shuffleDistinctOrder(['only'])).toEqual(['only']);
   });
 
   test('sanitizeHtml escapes unsafe characters', () => {

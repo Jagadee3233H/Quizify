@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, TrendingUp, Target, Award, Download } from 'lucide-react';
+import { Calendar, TrendingUp, Target, Award } from 'lucide-react';
 import { studentApi } from '../../services/studentApi';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
@@ -49,18 +49,6 @@ export default function PerformanceAnalytics() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleExportReport = () => {
-    if (!analytics) return;
-    const blob = new Blob([JSON.stringify(analytics, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `quizify-analytics-${timeRange}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-    toast.success('Performance report exported!');
   };
 
   if (loading) {
@@ -149,9 +137,6 @@ export default function PerformanceAnalytics() {
             <option value="quarter">Last Quarter</option>
             <option value="year">Last Year</option>
           </select>
-          <Button variant="outline" size="sm" onClick={handleExportReport} leftIcon={<Download className="w-4 h-4" />}>
-            Export Report
-          </Button>
         </div>
       </div>
 

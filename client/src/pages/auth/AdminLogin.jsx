@@ -33,7 +33,7 @@ export default function AdminLogin() {
         email: (data.email || '').trim().toLowerCase(),
       });
       toast.success('Welcome to the Admin Portal!');
-      navigate('/admin', { replace: true });
+      navigate('/home', { replace: true });
     } catch (error) {
       const errorMessage = error.response?.data?.message || 'Admin login failed';
       setLocalError(errorMessage);

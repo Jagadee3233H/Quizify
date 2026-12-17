@@ -5,7 +5,7 @@ import LiveParticipant from '../models/LiveParticipant.js';
 import ApiError from '../utils/ApiError.js';
 import ApiResponse from '../utils/ApiResponse.js';
 import asyncHandler from '../utils/asyncHandler.js';
-import { shuffleArray, generateFunGuestName, formatDisplayName } from '../utils/helpers.js';
+import { shuffleDistinctOrder, generateFunGuestName, formatDisplayName } from '../utils/helpers.js';
 import {
   getIO,
   emitQuestion,
@@ -61,7 +61,7 @@ export const createLiveSession = asyncHandler(async (req, res) => {
 
   const questionTimeLimit = customTimeLimit || Math.max(Math.ceil((quiz.duration * 60) / questions.length), 10);
   const questionOrder = effectiveSettings?.shuffleQuestions
-    ? shuffleArray(questions.map(q => q._id))
+    ? shuffleDistinctOrder(questions.map(q => q._id))
     : questions.map(q => q._id);
 
   const session = await LiveSession.create({
@@ -206,7 +206,12 @@ export const joinLiveSession = asyncHandler(async (req, res) => {
   const isPlayable = session.status === 'active' || session.status === 'paused';
   let questionsForParticipant = [];
   if (isPlayable) {
-    const questions = await getOrderedSessionQuestions(session);
+    let questions = await getOrderedSessionQuestions(session);
+  if (session.settings?.shuffleQuestions && questions.length > 1) {
+    const baseOrder = [...questions].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    questions = shuffleDistinctOrder(baseOrder);
+    session.questionOrder = questions.map((q) => q._id);
+  }
     questionsForParticipant = questions.map((q, idx) =>
       formatLiveQuestionPayload(q, idx, questions.length, session)
     );
@@ -298,7 +303,12 @@ export const getLiveSessionById = asyncHandler(async (req, res) => {
   const data = await formatSessionResponse(session);
 
   if (session.status === 'active' || session.status === 'paused') {
-    const questions = await getOrderedSessionQuestions(session);
+    let questions = await getOrderedSessionQuestions(session);
+  if (session.settings?.shuffleQuestions && questions.length > 1) {
+    const baseOrder = [...questions].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    questions = shuffleDistinctOrder(baseOrder);
+    session.questionOrder = questions.map((q) => q._id);
+  }
     const isStudentPaced = session.mode === 'classic' || session.mode === 'test';
     if (isStudentPaced) {
       data.questions = questions.map((q, idx) => formatLiveQuestionPayload(q, idx, questions.length, session));
@@ -362,7 +372,12 @@ export const startLiveSession = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Cannot start session without participants');
   }
 
-  const questions = await getOrderedSessionQuestions(session);
+  let questions = await getOrderedSessionQuestions(session);
+  if (session.settings?.shuffleQuestions && questions.length > 1) {
+    const baseOrder = [...questions].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    questions = shuffleDistinctOrder(baseOrder);
+    session.questionOrder = questions.map((q) => q._id);
+  }
 
   session.status = 'active';
   session.currentQuestionIndex = 0;
@@ -758,7 +773,12 @@ export const submitLiveAnswer = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Already answered this question');
   }
 
-  const questions = await getOrderedSessionQuestions(session);
+  let questions = await getOrderedSessionQuestions(session);
+  if (session.settings?.shuffleQuestions && questions.length > 1) {
+    const baseOrder = [...questions].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    questions = shuffleDistinctOrder(baseOrder);
+    session.questionOrder = questions.map((q) => q._id);
+  }
   const question = questions[questionIndex];
   if (!question) {
     throw new ApiError(404, 'Question not found');

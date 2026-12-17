@@ -1,7 +1,7 @@
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import cookie from 'cookie';
-import { config } from '../config/env.js';
+import { config, isAllowedOrigin } from '../config/env.js';
 import LiveSession from '../models/LiveSession.js';
 import LiveParticipant from '../models/LiveParticipant.js';
 import Question from '../models/Question.js';
@@ -110,11 +110,7 @@ export const initializeSocket = (server) => {
   io = new Server(server, {
     cors: {
       origin: (origin, cb) => {
-        if (!origin) return cb(null, true);
-        if (/^http:\/\/(localhost|127\.0\.0\.1):(517[3-9])$/.test(origin)) {
-          return cb(null, true);
-        }
-        if (origin === config.clientUrl) {
+        if (isAllowedOrigin(origin)) {
           return cb(null, true);
         }
         cb(new Error('Not allowed by CORS'));

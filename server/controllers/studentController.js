@@ -6,7 +6,7 @@ import User from '../models/User.js';
 import ApiError from '../utils/ApiError.js';
 import ApiResponse from '../utils/ApiResponse.js';
 import asyncHandler from '../utils/asyncHandler.js';
-import { paginationHelper, shuffleArray, gradeQuestionAnswer, formatStudentOptions, formatDisplayName } from '../utils/helpers.js';
+import { paginationHelper, shuffleDistinctOrder, gradeQuestionAnswer, formatStudentOptions, formatDisplayName } from '../utils/helpers.js';
 
 export const getDashboard = asyncHandler(async (req, res, next) => {
   const studentId = req.user.id;
@@ -209,7 +209,7 @@ export const startQuizAttempt = asyncHandler(async (req, res, next) => {
     .lean();
 
   if (quiz.shuffleQuestions) {
-    questions = shuffleArray(questions);
+    questions = shuffleDistinctOrder(questions);
   }
 
   const questionsForStudent = questions.map(q => ({

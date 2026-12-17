@@ -13,6 +13,12 @@ const cookieOptions = (rememberMe = false) => ({
   maxAge: rememberMe ? 30 * 24 * 60 * 60 * 1000 : config.jwtCookieExpire * 24 * 60 * 60 * 1000,
 });
 
+const sanitizeUserPayload = (user) => {
+  const userData = user.toObject();
+  delete userData.password;
+  return userData;
+};
+
 const issueAuthSession = (res, user, rememberMe = false) => {
   const token = generateToken({ id: user._id, role: user.role });
   const refreshToken = generateRefreshToken({ id: user._id });
@@ -20,9 +26,7 @@ const issueAuthSession = (res, user, rememberMe = false) => {
   res.cookie('token', token, cookieOptions(rememberMe));
   res.cookie('refreshToken', refreshToken, cookieOptions(true));
 
-  const userData = user.toObject();
-  delete userData.password;
-  return { user: userData, token };
+  return { user: sanitizeUserPayload(user), token };
 };
 
 const verifyAdminKey = (providedKey = '') => {
@@ -50,10 +54,16 @@ export const register = asyncHandler(async (req, res, next) => {
     role: userRole,
   });
 
-  const payload = issueAuthSession(res, user, false);
+  // Clear any existing session cookies so new accounts must sign in explicitly
+  res.clearCookie('token');
+  res.clearCookie('refreshToken');
 
   res.status(201).json(
-    new ApiResponse(201, payload, 'Registration successful')
+    new ApiResponse(
+      201,
+      { user: sanitizeUserPayload(user) },
+      'Registration successful. Please sign in to continue.'
+    )
   );
 });
 
@@ -104,10 +114,15 @@ export const adminRegister = asyncHandler(async (req, res) => {
     isActive: true,
   });
 
-  const payload = issueAuthSession(res, adminUser, false);
+  res.clearCookie('token');
+  res.clearCookie('refreshToken');
 
   res.status(201).json(
-    new ApiResponse(201, payload, 'Administrator account created successfully')
+    new ApiResponse(
+      201,
+      { user: sanitizeUserPayload(adminUser) },
+      'Administrator account created successfully. Please sign in to continue.'
+    )
   );
 });
 

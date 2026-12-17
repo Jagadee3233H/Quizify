@@ -33,7 +33,6 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Avatar from '../../components/ui/Avatar';
-import Chart from '../../components/ui/Chart';
 import Pagination from '../../components/ui/Pagination';
 import { formatTime, getTimeAgo, formatDisplayName } from '../../utils/helpers';
 import { Loader } from '../../components/ui/Loader';
@@ -176,7 +175,7 @@ export default function HostDashboard() {
       {/* Interactive Feature Cards Row 1 */}
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Quizzes Management Card */}
-        <Card className="lg:col-span-2">
+        <Card>
           <div className="p-6 hover:bg-primary-50 transition-colors cursor-pointer" onClick={() => navigate('/host/quizzes')}>
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-xl bg-primary-100 flex items-center justify-center flex-shrink-0">
@@ -195,30 +194,6 @@ export default function HostDashboard() {
               <p className="text-2xl font-bold text-primary-600">{dashboardData?.totalQuizzes ?? allQuizzes.length}</p>
             </div>
           </div>
-        </Card>
-
-        {/* Live Quiz Dashboard Card */}
-        <Card>
-          <h2 className="section-title mb-3">Live Quiz Dashboard</h2>
-          <p className="text-sm text-gray-500 mb-4">Real-time quiz competition overview</p>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <span className="text-xs font-medium text-gray-900">Active Sessions</span>
-              <Badge variant="success">{dashboardData?.activeLiveSessions || 0}</Badge>
-            </div>
-            <div>
-              <Badge variant="warning">Published Quizzes</Badge>
-              <p className="text-xs font-medium text-gray-900">{dashboardData?.publishedQuizzes || 0}</p>
-            </div>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => navigate('/host/live')}
-            className="w-full justify-start gap-2 text-sm mt-3"
-          >
-            <Zap className="w-3 h-3" /> Go to Live Sessions
-          </Button>
         </Card>
 
         {/* Performance Analytics Card */}
@@ -300,7 +275,7 @@ export default function HostDashboard() {
       {/* Main Content */}
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Recent Quizzes & Selected Quiz Stats */}
-        <Card className="lg:col-span-2">
+        <Card className={performanceData?.subjectWisePerformance?.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3'}>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h2 className="section-title">Select Quiz / Recent Quizzes</h2>
             <div className="flex items-center gap-3">
@@ -448,37 +423,9 @@ export default function HostDashboard() {
           )}
         </Card>
 
-        {/* Performance Chart */}
-        <div className="space-y-6">
-          {/* Performance Trend */}
-          <Card padding="sm">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3 px-1">Performance Trend</h2>
-            {performanceData?.recentPerformance?.length > 0 ? (
-              <Chart
-                type="area"
-                data={performanceData.recentPerformance.slice(-10).map((p) => ({
-                  date: new Date(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-                  score: p.score,
-                }))}
-                xKey="date"
-                yKeys={['score']}
-                height={215}
-                colors={['#E11D3A']}
-                curveType="natural"
-                showGrid
-                showTooltip
-              />
-            ) : (
-              <div className="empty-state h-[215px]">
-                <TrendingUp className="empty-state-icon w-10 h-10" />
-                <h3 className="empty-state-title text-base">No performance data</h3>
-                <p className="empty-state-description text-xs">No performance data available</p>
-              </div>
-            )}
-          </Card>
-
-          {/* Subject Performance */}
-          {performanceData?.subjectWisePerformance?.length > 0 && (
+        {/* Subject Performance */}
+        {performanceData?.subjectWisePerformance?.length > 0 && (
+          <div className="space-y-6">
             <Card>
               <h2 className="section-title mb-4">Subject Performance</h2>
               <div className="space-y-4">
@@ -499,8 +446,8 @@ export default function HostDashboard() {
                 ))}
               </div>
             </Card>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

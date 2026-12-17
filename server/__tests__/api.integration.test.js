@@ -128,7 +128,7 @@ describe('Quizify API Integration Tests', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.data.user.role).toBe('host');
-    expect(res.body.data.token).toBeTruthy();
+    expect(res.body.data.token).toBeUndefined();
   });
 
   test('POST /api/auth/register prevents admin self-registration and falls back to student', async () => {
@@ -746,7 +746,7 @@ describe('Quizify API Integration Tests', () => {
     });
     expect(okRegRes.status).toBe(201);
     expect(okRegRes.body.data.user.role).toBe('admin');
-    expect(okRegRes.body.data.token).toBeTruthy();
+    expect(okRegRes.body.data.token).toBeUndefined();
 
     // Non-admin user blocked from /admin/login
     mockUserModel.findOne.mockReturnValue({

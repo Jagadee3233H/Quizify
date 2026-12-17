@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
+import { API_URL } from '../services/api';
 
 const SocketContext = createContext(null);
 
@@ -12,7 +13,7 @@ export function SocketProvider({ children }) {
 
   useEffect(() => {
     // Allow both authenticated users (host/student) and guests to connect via Socket.IO
-    const newSocket = io(import.meta.env.VITE_API_URL || 'http://localhost:5000', {
+    const newSocket = io(API_URL || undefined, {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
       withCredentials: true,

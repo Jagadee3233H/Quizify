@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, User, Mail, Lock, Shield, AlertCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../../context/AuthContext';
-import { getRedirectAfterLogin } from '../../routes/roleGuards';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import toast from '../../components/ui/Toast';
@@ -42,9 +41,9 @@ export default function Register() {
     setIsLoading(true);
     setLocalError(null);
     try {
-      const authData = await registerUser(data);
-      toast.success('Account created successfully!');
-      navigate(getRedirectAfterLogin(authData?.user?.role), { replace: true });
+      await registerUser(data);
+      toast.success('Account created successfully! Please sign in to continue.');
+      navigate('/login', { replace: true });
     } catch (error) {
       // Error is set in auth context, also set local error for immediate display
       const errorMessage = error.response?.data?.message || 'Registration failed. Please try again.';

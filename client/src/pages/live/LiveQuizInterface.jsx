@@ -40,6 +40,8 @@ export default function LiveQuizInterface() {
   const { socket, connected, activatePowerUp, on } = useSocket();
   const [session, setSession] = useState(null);
   const [questionsList, setQuestionsList] = useState([]);
+  const [questionHistory, setQuestionHistory] = useState({});
+  const [liveHostIndex, setLiveHostIndex] = useState(0);
   const [currentQuestion, setCurrentQuestion] = useState(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [totalQuestions, setTotalQuestions] = useState(0);
@@ -48,6 +50,7 @@ export default function LiveQuizInterface() {
   const [answerFeedback, setAnswerFeedback] = useState({});
   const [explanations, setExplanations] = useState({});
   const autoAdvanceRef = useRef(null);
+  const revealTimerRef = useRef(null);
   const [timeRemaining, setTimeRemaining] = useState(0);
   const [leaderboard, setLeaderboard] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -115,8 +118,11 @@ export default function LiveQuizInterface() {
         setCurrentQuestionIndex(0);
         setTimeRemaining(sessionData.questions[0]?.timeLimit || sessionData.questionTimeLimit || 30);
       } else if (sessionData.currentQuestion) {
+        const qIdx = sessionData.currentQuestion.index ?? 0;
         setCurrentQuestion(sessionData.currentQuestion);
-        setCurrentQuestionIndex(sessionData.currentQuestion.index ?? 0);
+        setCurrentQuestionIndex(qIdx);
+        setLiveHostIndex(qIdx);
+        setQuestionHistory(prev => ({ ...prev, [qIdx]: sessionData.currentQuestion }));
         if (sessionData.currentQuestion.totalQuestions) {
           setTotalQuestions(sessionData.currentQuestion.totalQuestions);
         }
@@ -188,8 +194,14 @@ export default function LiveQuizInterface() {
     });
 
     const unsubQuestionStarted = on('question-started', (data) => {
+      if (revealTimerRef.current) {
+        clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
+      }
       setCurrentQuestion(data);
       setCurrentQuestionIndex(data.index);
+      setLiveHostIndex(prev => Math.max(prev, data.index));
+      setQuestionHistory(prev => ({ ...prev, [data.index]: data }));
       if (data.totalQuestions) setTotalQuestions(data.totalQuestions);
       setTimeRemaining(data.timeLimit);
       setIsPaused(false);
@@ -291,6 +303,7 @@ export default function LiveQuizInterface() {
 
     return () => {
       if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current);
+      if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
       unsubSessionStarted();
       unsubSessionState();
       unsubQuestionStarted();
@@ -308,7 +321,12 @@ export default function LiveQuizInterface() {
   }, [socket, connected, session, sessionId, myParticipantId, on, navigate]);
 
   const isStudentPaced = session?.mode === 'classic' || session?.mode === 'test';
-  const activeQuestion = isStudentPaced ? (questionsList[currentQuestionIndex] || currentQuestion) : currentQuestion;
+  const activeQuestion = isStudentPaced
+    ? (questionsList[currentQuestionIndex] || currentQuestion)
+    : (questionHistory[currentQuestionIndex] || currentQuestion);
+  const questionCount = totalQuestions || session?.quiz?.questionCount || 1;
+  const isLastQuestion = currentQuestionIndex >= questionCount - 1;
+  const isViewingPastLiveQuestion = !isStudentPaced && currentQuestionIndex < liveHostIndex;
 
   // Local timer for student-paced modes
   const hasActiveQuestion = Boolean(activeQuestion);
@@ -337,12 +355,17 @@ export default function LiveQuizInterface() {
           navigate(`/live/result/${sessionId}`);
           return;
         }
-        if (latest.currentQuestion && latest.currentQuestion.index !== currentQuestionIndex) {
-          setCurrentQuestion(latest.currentQuestion);
-          setCurrentQuestionIndex(latest.currentQuestion.index);
-          setTimeRemaining(latest.currentQuestion.timeLimit ?? latest.questionTimeLimit ?? 30);
-          setActivePowerUp('none');
-          setHiddenOptions([]);
+        if (latest.currentQuestion) {
+          const latestIdx = latest.currentQuestion.index;
+          setQuestionHistory(prev => ({ ...prev, [latestIdx]: latest.currentQuestion }));
+          setLiveHostIndex(prev => Math.max(prev, latestIdx));
+          if (latestIdx !== currentQuestionIndex && latestIdx > liveHostIndex) {
+            setCurrentQuestion(latest.currentQuestion);
+            setCurrentQuestionIndex(latestIdx);
+            setTimeRemaining(latest.currentQuestion.timeLimit ?? latest.questionTimeLimit ?? 30);
+            setActivePowerUp('none');
+            setHiddenOptions([]);
+          }
         }
       } catch {
         // Ignore transient errors
@@ -352,15 +375,25 @@ export default function LiveQuizInterface() {
   }, [session, sessionEnded, connected, sessionId, myParticipantId, currentQuestionIndex, navigate]);
 
   const handleSelectSingle = (optionVal) => {
-    if (submitting || sessionEnded || isHost || isPaused || submittedQuestions[currentQuestionIndex]) return;
+    if (submitting || sessionEnded || isHost || isPaused || submittedQuestions[currentQuestionIndex] || isViewingPastLiveQuestion) return;
+    const targetIndex = currentQuestionIndex;
+    const nextEntry = { optionIndex: optionVal };
     setSelectedAnswers(prev => ({
       ...prev,
-      [currentQuestionIndex]: { optionIndex: optionVal },
+      [targetIndex]: nextEntry,
     }));
+    if (revealTimerRef.current) {
+      clearTimeout(revealTimerRef.current);
+    }
+    // Brief delay after selecting an option before revealing the correct answer
+    revealTimerRef.current = setTimeout(() => {
+      revealTimerRef.current = null;
+      submitAnswerForQuestion(targetIndex, nextEntry, { autoAdvance: false });
+    }, 600);
   };
 
   const handleToggleMulti = (optionVal) => {
-    if (submitting || sessionEnded || isHost || isPaused || submittedQuestions[currentQuestionIndex]) return;
+    if (submitting || sessionEnded || isHost || isPaused || submittedQuestions[currentQuestionIndex] || isViewingPastLiveQuestion) return;
     setSelectedAnswers(prev => {
       const current = prev[currentQuestionIndex]?.selectedOptionIndices || [];
       const exists = current.includes(optionVal);
@@ -373,7 +406,7 @@ export default function LiveQuizInterface() {
   };
 
   const handleTextChange = (textAnswer) => {
-    if (submitting || sessionEnded || isHost || isPaused || submittedQuestions[currentQuestionIndex]) return;
+    if (submitting || sessionEnded || isHost || isPaused || submittedQuestions[currentQuestionIndex] || isViewingPastLiveQuestion) return;
     setSelectedAnswers(prev => ({
       ...prev,
       [currentQuestionIndex]: { textAnswer },
@@ -397,20 +430,34 @@ export default function LiveQuizInterface() {
     }
   };
 
-  const handleSubmitAnswer = async () => {
-    const entry = selectedAnswers[currentQuestionIndex] || {};
-    if (submitting || sessionEnded || submittedQuestions[currentQuestionIndex]) return;
+  const isAnswerPopulated = (questionObj, answerEntry = {}) => {
+    const qType = questionObj?.questionType || 'multiple_choice';
+    if (qType === 'fill_blank') return Boolean(answerEntry.textAnswer?.trim());
+    if (qType === 'multi_select') return Boolean(answerEntry.selectedOptionIndices?.length);
+    return answerEntry.optionIndex !== undefined;
+  };
 
-    const qType = activeQuestion?.questionType || 'multiple_choice';
-    if (qType === 'fill_blank' && !entry.textAnswer?.trim()) return;
-    if (qType === 'multi_select' && !(entry.selectedOptionIndices?.length)) return;
-    if ((qType === 'multiple_choice' || qType === 'true_false') && entry.optionIndex === undefined) return;
+  const submitAnswerForQuestion = async (
+    targetIndex,
+    entryOverride = null,
+    { autoAdvance = true, notifyIfEmpty = false } = {}
+  ) => {
+    const questionObj = isStudentPaced ? (questionsList[targetIndex] || currentQuestion) : currentQuestion;
+    const entry = entryOverride || selectedAnswers[targetIndex] || {};
+    if (submitting || sessionEnded || isHost || isPaused || submittedQuestions[targetIndex]) return false;
+
+    if (!isAnswerPopulated(questionObj, entry)) {
+      if (notifyIfEmpty) {
+        toast.error('Please select or enter an answer before continuing');
+      }
+      return false;
+    }
 
     setSubmitting(true);
     const payload = {
       sessionId,
       participantId: myParticipantId,
-      questionIndex: currentQuestionIndex,
+      questionIndex: targetIndex,
       optionIndex: entry.optionIndex,
       selectedOptionIndices: entry.selectedOptionIndices,
       textAnswer: entry.textAnswer,
@@ -419,15 +466,15 @@ export default function LiveQuizInterface() {
 
     try {
       const res = await liveApi.submitAnswer(payload);
-      const nextSubmitted = { ...submittedQuestions, [currentQuestionIndex]: true };
+      const nextSubmitted = { ...submittedQuestions, [targetIndex]: true };
       setSubmittedQuestions(nextSubmitted);
       const data = res.data.data;
       if (data.streak !== undefined) setStreak(data.streak);
       if (data.powerUps) setPowerUps(data.powerUps);
-      if (data.explanation) setExplanations(prev => ({ ...prev, [currentQuestionIndex]: data.explanation }));
+      if (data.explanation) setExplanations(prev => ({ ...prev, [targetIndex]: data.explanation }));
       setAnswerFeedback(prev => ({
         ...prev,
-        [currentQuestionIndex]: {
+        [targetIndex]: {
           isCorrect: data.isCorrect,
           marksObtained: data.marksObtained,
           correctAnswer: data.correctAnswer,
@@ -437,7 +484,7 @@ export default function LiveQuizInterface() {
         },
       }));
       if (data.isCorrect === null) {
-        toast.success('Answer recorded!');
+        toast.success(isLastQuestion ? 'Answer submitted!' : 'Response saved!');
       } else {
         toast.success(data.isCorrect ? `Correct! +${data.marksObtained} pts` : `Incorrect (${data.marksObtained || 0} pts)`);
       }
@@ -445,34 +492,101 @@ export default function LiveQuizInterface() {
         liveApi.getLeaderboard(sessionId).then(lb => setLeaderboard(lb.data.data || [])).catch(() => {});
       }
 
-      if (isStudentPaced) {
+      if (isStudentPaced && autoAdvance) {
         const delayMs = session?.mode === 'test' ? 750 : 1600;
         const total = questionsList.length || totalQuestions || 1;
         if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current);
+      if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
         autoAdvanceRef.current = setTimeout(() => {
-          if (currentQuestionIndex + 1 < total) {
-            handleStudentPacedJump(currentQuestionIndex + 1);
+          if (targetIndex + 1 < total) {
+            jumpToStudentPacedQuestion(targetIndex + 1);
           } else if (Object.keys(nextSubmitted).length >= total) {
             navigate(`/live/result/${sessionId}`);
           }
         }, delayMs);
       }
+      return true;
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to submit answer');
+      return false;
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleStudentPacedJump = (nextIdx) => {
+  const handleSubmitAnswer = async () => {
+    if (revealTimerRef.current) {
+      clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+    if (submittedQuestions[currentQuestionIndex]) {
+      if (isStudentPaced) {
+        navigate(`/live/result/${sessionId}`);
+      }
+      return;
+    }
+    const ok = await submitAnswerForQuestion(currentQuestionIndex, null, {
+      autoAdvance: false,
+      notifyIfEmpty: true,
+    });
+    if (ok && isStudentPaced) {
+      setTimeout(() => navigate(`/live/result/${sessionId}`), 900);
+    }
+  };
+
+  const jumpToStudentPacedQuestion = (nextIdx) => {
     if (autoAdvanceRef.current) {
       clearTimeout(autoAdvanceRef.current);
       autoAdvanceRef.current = null;
+    }
+    if (revealTimerRef.current) {
+      clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
     }
     if (nextIdx < 0 || nextIdx >= questionsList.length) return;
     setCurrentQuestionIndex(nextIdx);
     setCurrentQuestion(questionsList[nextIdx]);
     setTimeRemaining(questionsList[nextIdx]?.timeLimit || session?.questionTimeLimit || 30);
+    setActivePowerUp('none');
+    setHiddenOptions([]);
+  };
+
+  const handleStudentPacedJump = async (nextIdx) => {
+    if (nextIdx < 0 || nextIdx >= questionsList.length) return;
+    if (revealTimerRef.current) {
+      clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+    const isMovingForward = nextIdx > currentQuestionIndex;
+    if (isMovingForward && !submittedQuestions[currentQuestionIndex]) {
+      await submitAnswerForQuestion(currentQuestionIndex, null, { autoAdvance: false });
+    }
+    jumpToStudentPacedQuestion(nextIdx);
+  };
+
+  const handleNavigateQuestion = async (nextIdx) => {
+    if (isStudentPaced) {
+      await handleStudentPacedJump(nextIdx);
+      return;
+    }
+    if (revealTimerRef.current) {
+      clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+    if (nextIdx < 0 || nextIdx >= questionCount) return;
+    const isMovingForward = nextIdx > currentQuestionIndex;
+    if (isMovingForward && !isViewingPastLiveQuestion) {
+      if (!submittedQuestions[currentQuestionIndex]) {
+        await submitAnswerForQuestion(currentQuestionIndex, null, {
+          autoAdvance: false,
+          notifyIfEmpty: true,
+        });
+      }
+      return;
+    }
+    if (nextIdx > liveHostIndex || !questionHistory[nextIdx]) return;
+    setCurrentQuestionIndex(nextIdx);
+    setCurrentQuestion(questionHistory[nextIdx]);
     setActivePowerUp('none');
     setHiddenOptions([]);
   };
@@ -537,11 +651,12 @@ export default function LiveQuizInterface() {
     );
   }
 
-  const questionCount = totalQuestions || session.quiz?.questionCount || 1;
   const progress = ((currentQuestionIndex + 1) / questionCount) * 100;
+  const showSubmitButton = isLastQuestion;
   const entry = selectedAnswers[currentQuestionIndex] || {};
   const isCurrentSubmitted = Boolean(submittedQuestions[currentQuestionIndex]);
   const currentFeedback = answerFeedback[currentQuestionIndex] || null;
+  const isInputDisabled = submitting || sessionEnded || isHost || isPaused || isCurrentSubmitted || isViewingPastLiveQuestion;
   const hasRevealData = Boolean(
     currentFeedback &&
     currentFeedback.isCorrect !== null &&
@@ -741,7 +856,9 @@ export default function LiveQuizInterface() {
                           <span className="ml-2 text-sm text-gray-500">{activeQuestion.marks} marks</span>
                         </div>
                       </div>
-                      {isCurrentSubmitted && <Badge variant="success">Submitted</Badge>}
+                      {isCurrentSubmitted && (
+                        <Badge variant="success">{isLastQuestion ? 'Submitted' : 'Saved'}</Badge>
+                      )}
                     </div>
 
                     <h2 className="text-xl font-semibold text-gray-900 mb-6">{activeQuestion.questionText}</h2>
@@ -754,7 +871,7 @@ export default function LiveQuizInterface() {
                             type="text"
                             value={entry.textAnswer || ''}
                             onChange={(e) => handleTextChange(e.target.value)}
-                            disabled={submitting || sessionEnded || isHost || isPaused || isCurrentSubmitted}
+                            disabled={isInputDisabled}
                             placeholder="Type your answer..."
                             className="input"
                           />
@@ -802,7 +919,7 @@ export default function LiveQuizInterface() {
                                   ? handleToggleMulti(optVal)
                                   : handleSelectSingle(optVal)
                               }
-                              disabled={submitting || sessionEnded || isHost || isPaused || isCurrentSubmitted}
+                              disabled={isInputDisabled}
                               className={`w-full p-4 rounded-xl border-2 text-left transition-all ${
                                 isOptionCorrect
                                   ? 'border-success-500 bg-success-50 dark:bg-success-900/30'
@@ -867,7 +984,7 @@ export default function LiveQuizInterface() {
                         </span>
                         <span className="text-xs opacity-80">
                           {isStudentPaced
-                            ? (currentQuestionIndex + 1 < questionCount ? 'Moving to next question...' : 'Opening results...')
+                            ? (currentQuestionIndex + 1 < questionCount ? 'Click Next to continue.' : 'Click Submit Answer to finish.')
                             : 'Waiting for next question...'}
                         </span>
                       </div>
@@ -883,46 +1000,78 @@ export default function LiveQuizInterface() {
 
                   {!isHost && (
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      {isStudentPaced ? (
+                      <div className="flex flex-wrap items-center gap-3">
                         <div className="flex items-center gap-2">
                           <Button
                             variant="outline"
                             size="sm"
-                            disabled={currentQuestionIndex === 0}
-                            onClick={() => handleStudentPacedJump(currentQuestionIndex - 1)}
+                            disabled={
+                              currentQuestionIndex === 0 ||
+                              (!isStudentPaced && !questionHistory[currentQuestionIndex - 1])
+                            }
+                            onClick={() => handleNavigateQuestion(currentQuestionIndex - 1)}
                             leftIcon={<ChevronLeft className="w-4 h-4" />}
                           >
-                            Prev
+                            Previous
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
-                            disabled={currentQuestionIndex >= questionCount - 1}
-                            onClick={() => handleStudentPacedJump(currentQuestionIndex + 1)}
+                            disabled={
+                              currentQuestionIndex >= questionCount - 1 ||
+                              submitting ||
+                              (!isStudentPaced && !isViewingPastLiveQuestion && (isCurrentSubmitted || isPaused || sessionEnded))
+                            }
+                            onClick={() => handleNavigateQuestion(currentQuestionIndex + 1)}
                             rightIcon={<ChevronRight className="w-4 h-4" />}
                           >
                             Next
                           </Button>
                         </div>
-                      ) : (
-                        <span className="text-sm text-gray-500">
-                          {isCurrentSubmitted
-                            ? 'Answer locked. Waiting for next question...'
-                            : 'Select an answer before time expires.'}
-                        </span>
-                      )}
+                        {!isStudentPaced && (
+                          <span className="text-sm text-gray-500">
+                            {isViewingPastLiveQuestion
+                              ? 'Reviewing previous question.'
+                              : submitting
+                                ? 'Saving response...'
+                                : isCurrentSubmitted
+                                  ? 'Response saved. Waiting for next question...'
+                                  : isLastQuestion
+                                    ? 'Select an answer and submit.'
+                                    : 'Select an option and click Next to save.'}
+                          </span>
+                        )}
+                      </div>
 
                       <div className="flex items-center gap-2 ml-auto">
-                        <Button
-                          variant="success"
-                          onClick={handleSubmitAnswer}
-                          rightIcon={<Send className="w-4 h-4" />}
-                          loading={submitting}
-                          disabled={isCurrentSubmitted || isPaused || sessionEnded}
-                        >
-                          {isCurrentSubmitted ? 'Answer Submitted' : 'Submit Answer'}
-                        </Button>
-                        {isStudentPaced && Object.keys(submittedQuestions).length >= questionCount && (
+                        {!showSubmitButton && isStudentPaced && (
+                          <span className="text-xs text-gray-500">
+                            {submitting
+                              ? 'Checking answer...'
+                              : isCurrentSubmitted
+                                ? 'Click Next for next question'
+                                : 'Select an option to check answer'}
+                          </span>
+                        )}
+                        {showSubmitButton && (
+                          <Button
+                            variant="success"
+                            onClick={handleSubmitAnswer}
+                            rightIcon={<Send className="w-4 h-4" />}
+                            loading={submitting}
+                            disabled={
+                              isPaused ||
+                              sessionEnded ||
+                              isViewingPastLiveQuestion ||
+                              (!isStudentPaced && isCurrentSubmitted)
+                            }
+                          >
+                            {isCurrentSubmitted
+                              ? (isStudentPaced ? 'Submit Quiz' : 'Answer Submitted')
+                              : 'Submit Answer'}
+                          </Button>
+                        )}
+                        {isStudentPaced && !isLastQuestion && Object.keys(submittedQuestions).length >= questionCount && (
                           <Button variant="primary" onClick={() => navigate(`/live/result/${sessionId}`)}>
                             View Results
                           </Button>

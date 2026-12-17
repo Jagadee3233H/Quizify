@@ -109,6 +109,23 @@ export const shuffleArray = (items) => {
   return arr;
 };
 
+/** Shuffle items and ensure the resulting sequence differs from the input when length > 1. */
+export const shuffleDistinctOrder = (items = []) => {
+  if (!Array.isArray(items) || items.length <= 1) return [...(items || [])];
+  const getKey = (item) => item?._id?.toString?.() ?? item?.toString?.() ?? item;
+  const original = items.map(getKey);
+  const isSameOrder = (candidate) => candidate.every((item, idx) => getKey(item) === original[idx]);
+
+  let shuffled = shuffleArray(items);
+  for (let attempt = 0; attempt < 5 && isSameOrder(shuffled); attempt++) {
+    shuffled = shuffleArray(items);
+  }
+  if (isSameOrder(shuffled)) {
+    shuffled = [...shuffled.slice(1), shuffled[0]];
+  }
+  return shuffled;
+};
+
 export const generateFunGuestName = () => {
   const adjectives = ['Cosmic', 'Swift', 'Bright', 'Clever', 'Mighty', 'Golden', 'Solar', 'Turbo', 'Neon', 'Crystal'];
   const nouns = ['Panda', 'Falcon', 'Tiger', 'Otter', 'Phoenix', 'Dolphin', 'Lynx', 'Fox', 'Owl', 'Comet'];

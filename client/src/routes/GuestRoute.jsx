@@ -1,7 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Loader from '../components/ui/Loader';
-import { getDashboardRoute, getRedirectAfterLogin } from './roleGuards';
+import { getRedirectAfterLogin } from './roleGuards';
 
 const AUTH_PATHS = new Set(['/login', '/register', '/admin/login', '/admin/register']);
 
@@ -41,7 +41,7 @@ const GuestRoute = ({ children }) => {
     const fromPath = location.state?.from?.pathname;
     const target = isSafeRedirectForRole(fromPath, user.role)
       ? getRedirectAfterLogin(user.role, fromPath)
-      : getDashboardRoute(user.role);
+      : getRedirectAfterLogin(user.role);
     return <Navigate to={target} replace />;
   }
 

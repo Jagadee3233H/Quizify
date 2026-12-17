@@ -58,17 +58,31 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const registerWith = async (requestFn, fallbackMessage) => {
+    setError(null);
+    try {
+      const response = await requestFn();
+      localStorage.removeItem('token');
+      localStorage.removeItem('refreshToken');
+      setUser(null);
+      return response.data.data;
+    } catch (err) {
+      setError(err.response?.data?.message || fallbackMessage);
+      throw err;
+    }
+  };
+
   const login = (credentials) =>
     authenticateWith(() => authApi.login(credentials), 'Login failed');
 
   const register = (userData) =>
-    authenticateWith(() => authApi.register(userData), 'Registration failed');
+    registerWith(() => authApi.register(userData), 'Registration failed');
 
   const adminLogin = (credentials) =>
     authenticateWith(() => authApi.adminLogin(credentials), 'Admin login failed');
 
   const adminRegister = (adminData) =>
-    authenticateWith(() => authApi.adminRegister(adminData), 'Admin registration failed');
+    registerWith(() => authApi.adminRegister(adminData), 'Admin registration failed');
 
   const logout = async () => {
     try {

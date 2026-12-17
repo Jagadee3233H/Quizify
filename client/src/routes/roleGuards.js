@@ -20,7 +20,7 @@ export const getDashboardRoute = (role) => {
   }
 };
 
-export const getRedirectAfterLogin = (role, from) => {
+export const getRedirectAfterLogin = (_role, from) => {
   if (from) return from;
-  return getDashboardRoute(role);
+  return '/home';
 };

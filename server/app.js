@@ -5,7 +5,7 @@ import morgan from 'morgan';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
-import { config } from './config/env.js';
+import { config, isAllowedOrigin } from './config/env.js';
 import { errorHandler } from './middleware/errorMiddleware.js';
 
 // Import routes
@@ -39,22 +39,7 @@ app.use(helmet({
 // Allow all localhost ports 5173-5179 for Vite dev server, plus configured CLIENT_URL
 app.use(cors({
   origin: (origin, cb) => {
-    // Allow requests with no origin (like mobile apps or curl requests)
-    if (!origin) return cb(null, true);
-    // Allow localhost or 127.0.0.1 with any port 5173-5179 (Vite dev server dynamic ports)
-    if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d{4})?$/.test(origin)) {
-      const match = origin.match(/:(\d+)$/);
-      const port = match ? parseInt(match[1]) : undefined;
-      if (!isNaN(port) && port >= 5173 && port <= 5179) {
-        return cb(null, true);
-      }
-    }
-    // Allow localhost or 127.0.0.1 without explicit port
-    if (/^http:\/\/(localhost|127\.0\.0\.1)(:)?$/.test(origin)) {
-      return cb(null, true);
-    }
-    // Fallback to the configured CLIENT_URL
-    if (origin === config.clientUrl) {
+    if (isAllowedOrigin(origin)) {
       return cb(null, true);
     }
     cb(new Error('Not allowed by CORS'));

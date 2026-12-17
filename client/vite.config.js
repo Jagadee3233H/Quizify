@@ -18,6 +18,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    allowedHosts: ['.trycloudflare.com', '.lhr.life'],
     proxy: {
       '/api': {
         target: 'http://localhost:5000',
@@ -25,6 +26,7 @@ export default defineConfig({
       },
       '/socket.io': {
         target: 'http://localhost:5000',
+        changeOrigin: true,
         ws: true,
       },
     },

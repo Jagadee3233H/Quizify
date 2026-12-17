@@ -18,3 +18,16 @@ export const config = {
   defaultAdminName: process.env.DEFAULT_ADMIN_NAME || 'Platform Administrator',
   adminRegisterKey: process.env.ADMIN_REGISTER_KEY || 'QuizifyAdmin@2026',
 };
+
+const LOCAL_DEV_ORIGIN_PATTERN = /^http:\/\/(localhost|127\.0\.0\.1)(:(517[3-9]))?$/;
+const TUNNEL_ORIGIN_PATTERN = /^https:\/\/([a-z0-9-]+\.)+(trycloudflare\.com|lhr\.life)$/i;
+
+/** Check whether a request Origin header is permitted by CORS policy. */
+export const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+  if (LOCAL_DEV_ORIGIN_PATTERN.test(origin)) return true;
+  if (config.nodeEnv === 'development' && TUNNEL_ORIGIN_PATTERN.test(origin)) {
+    return true;
+  }
+  return origin === config.clientUrl;
+};

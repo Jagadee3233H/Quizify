@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Users, Loader2, AlertCircle, Lock, Hash, BookOpen, Clock, HelpCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { liveApi } from '../../services/liveApi';
+import { useAuth } from '../../context/AuthContext';
 import toast from '../../components/ui/Toast';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
@@ -14,12 +15,14 @@ import { formatDisplayName } from '../../utils/helpers';
 export default function JoinLiveSession() {
   const { pin } = useParams();
   const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(Boolean(pin));
   const [joining, setJoining] = useState(false);
   const [pinLookup, setPinLookup] = useState(pin || '');
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [nameError, setNameError] = useState('');
+  const [joinError, setJoinError] = useState('');
 
   const form = useForm({
     defaultValues: {
@@ -28,57 +31,15 @@ export default function JoinLiveSession() {
     },
   });
 
-  useEffect(() => {
-    if (pin) {
-      fetchSession(pin);
-      form.setValue('pin', pin);
-      setPinLookup(pin);
-    } else {
-      setSession(null);
-      setNameModalOpen(false);
-      setLoading(false);
-    }
-  }, [pin, form]);
-
-  const fetchSession = async (gamePin) => {
-    setLoading(true);
-    try {
-      const response = await liveApi.getSession(gamePin);
-      const data = response.data.data;
-      setSession(data);
-      form.setValue('pin', gamePin);
-      form.setValue('guestName', '');
-      setNameError('');
-      if (data.status !== 'ended' && data.status !== 'completed') {
-        setNameModalOpen(true);
-      }
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Invalid or expired Join Code');
-      setSession(null);
-      setNameModalOpen(false);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handlePinLookup = (e) => {
-    e.preventDefault();
-    const cleaned = pinLookup.trim();
-    if (!/^\d{6}$/.test(cleaned)) {
-      toast.error('Please enter a valid 6-digit Join Code');
-      return;
-    }
-    navigate(`/live/join/${cleaned}`);
-  };
-
-  const onSubmit = async (data) => {
+  const performJoin = useCallback(async (targetPin, rawName, { isAutoJoin = false } = {}) => {
     setJoining(true);
     setNameError('');
+    setJoinError('');
     try {
-      const trimmedName = formatDisplayName(data.guestName);
+      const trimmedName = formatDisplayName(rawName);
       const payload = {
-        pin: session?.gamePin || data.pin,
-        asGuest: true,
+        pin: targetPin,
+        asGuest: !user,
         guestName: trimmedName,
       };
 
@@ -98,7 +59,7 @@ export default function JoinLiveSession() {
       }
 
       setNameModalOpen(false);
-      toast.success('Joined waiting hall!');
+      toast.success(joinedData.status === 'active' ? 'Joined live quiz!' : 'Joined waiting hall!');
       if (joinedData.status === 'active') {
         navigate(`/live/quiz/${joinedData._id}`);
       } else {
@@ -106,11 +67,71 @@ export default function JoinLiveSession() {
       }
     } catch (error) {
       const msg = error.response?.data?.message || 'Failed to join live session';
+      const status = error.response?.status;
       setNameError(msg);
+      setJoinError(msg);
       toast.error(msg);
+      if (isAutoJoin && status === 409) {
+        form.setValue('guestName', formatDisplayName(rawName));
+        setNameModalOpen(true);
+      }
     } finally {
       setJoining(false);
     }
+  }, [user, navigate, form]);
+
+  const fetchSession = useCallback(async (gamePin) => {
+    setLoading(true);
+    setJoinError('');
+    try {
+      const response = await liveApi.getSession(gamePin);
+      const data = response.data.data;
+      setSession(data);
+      form.setValue('pin', gamePin);
+      form.setValue('guestName', '');
+      setNameError('');
+      if (data.status !== 'ended' && data.status !== 'completed') {
+        const accountName = formatDisplayName(user?.name);
+        if (user && accountName.length >= 2) {
+          await performJoin(gamePin, accountName, { isAutoJoin: true });
+        } else {
+          setNameModalOpen(true);
+        }
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Invalid or expired Join Code');
+      setSession(null);
+      setNameModalOpen(false);
+    } finally {
+      setLoading(false);
+    }
+  }, [user, form, performJoin]);
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (pin) {
+      fetchSession(pin);
+      form.setValue('pin', pin);
+      setPinLookup(pin);
+    } else {
+      setSession(null);
+      setNameModalOpen(false);
+      setLoading(false);
+    }
+  }, [pin, authLoading, fetchSession, form]);
+
+  const handlePinLookup = (e) => {
+    e.preventDefault();
+    const cleaned = pinLookup.trim();
+    if (!/^\d{6}$/.test(cleaned)) {
+      toast.error('Please enter a valid 6-digit Join Code');
+      return;
+    }
+    navigate(`/live/join/${cleaned}`);
+  };
+
+  const onSubmit = async (data) => {
+    await performJoin(session?.gamePin || data.pin, data.guestName);
   };
 
   if (loading) {
@@ -195,8 +216,25 @@ export default function JoinLiveSession() {
             <p className="text-xs text-gray-500">Attempting</p>
           </div>
         </div>
-        <Button className="w-full" size="lg" onClick={() => setNameModalOpen(true)}>
-          Enter Name to Join
+        {joinError && (
+          <div className="p-3 rounded-xl bg-error-50 border border-error-200 text-sm text-error-600">
+            {joinError}
+          </div>
+        )}
+        <Button
+          className="w-full"
+          size="lg"
+          loading={joining}
+          onClick={() => {
+            const accountName = formatDisplayName(user?.name);
+            if (user && accountName.length >= 2) {
+              performJoin(session.gamePin, accountName, { isAutoJoin: true });
+            } else {
+              setNameModalOpen(true);
+            }
+          }}
+        >
+          {user && formatDisplayName(user?.name).length >= 2 ? `Join as ${formatDisplayName(user?.name)}` : 'Enter Name to Join'}
         </Button>
       </Card>
 

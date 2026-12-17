@@ -1,6 +1,23 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1']);
+const LOCAL_API_URL_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+
+/** Resolve the API base origin, using same-origin proxy paths in dev or tunneled origins. */
+export const resolveApiUrl = () => {
+  const configuredApiUrl = import.meta.env.VITE_API_URL || '';
+  const isLocalApiUrl = !configuredApiUrl || LOCAL_API_URL_PATTERN.test(configuredApiUrl);
+  const isLocalBrowser =
+    typeof window !== 'undefined' && LOCAL_HOSTNAMES.has(window.location.hostname);
+
+  if (isLocalApiUrl && (import.meta.env.DEV || !isLocalBrowser)) {
+    return '';
+  }
+
+  return configuredApiUrl || 'http://localhost:5000';
+};
+
+export const API_URL = resolveApiUrl();
 const SLOW_NETWORK_THRESHOLD_MS = 1200;
 
 const networkListeners = new Set();

@@ -46,10 +46,11 @@ describe('Role Route Guards', () => {
     expect(getDashboardRoute('admin')).toBe('/admin');
   });
 
-  test('getRedirectAfterLogin respects explicit from route or falls back to role dashboard', () => {
+  test('getRedirectAfterLogin respects explicit from route or falls back to /home', () => {
     expect(getRedirectAfterLogin('host', '/host/quizzes')).toBe('/host/quizzes');
-    expect(getRedirectAfterLogin('host', null)).toBe('/host/dashboard');
-    expect(getRedirectAfterLogin('admin', null)).toBe('/admin');
+    expect(getRedirectAfterLogin('student', null)).toBe('/home');
+    expect(getRedirectAfterLogin('host', null)).toBe('/home');
+    expect(getRedirectAfterLogin('admin', null)).toBe('/home');
   });
 });
 

@@ -352,7 +352,7 @@ export const getUserActivity = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'User not found');
   }
 
-  const [attempts, createdQuizzes, hostedSessionsCount, liveParticipationCount] = await Promise.all([
+  const [attempts, createdQuizzes, totalCreatedQuizzes, hostedSessionsCount, liveParticipationCount] = await Promise.all([
     QuizAttempt.find({ studentId: id })
       .sort({ submittedAt: -1 })
       .limit(10)
@@ -361,6 +361,7 @@ export const getUserActivity = asyncHandler(async (req, res) => {
     user.role === 'host'
       ? Quiz.find({ createdBy: id }).sort({ createdAt: -1 }).limit(10).select('title subject isPublished totalMarks createdAt').lean()
       : Promise.resolve([]),
+    user.role === 'host' ? Quiz.countDocuments({ createdBy: id }) : Promise.resolve(0),
     user.role === 'host' ? LiveSession.countDocuments({ hostId: id }) : Promise.resolve(0),
     LiveParticipant.countDocuments({ userId: id }),
   ]);
@@ -377,7 +378,7 @@ export const getUserActivity = asyncHandler(async (req, res) => {
         totalAttempts: attempts.length,
         completedAttempts: completed.length,
         averageScore,
-        createdQuizzesCount: createdQuizzes.length,
+        createdQuizzesCount: user.role === 'host' ? (totalCreatedQuizzes ?? createdQuizzes.length) : 0,
         hostedSessionsCount,
         liveParticipationCount,
       },

@@ -12,7 +12,6 @@ import {
   ChevronRight,
   Trophy,
   FileQuestion,
-  TrendingUp,
   Shield,
 } from 'lucide-react';
 import { liveApi } from '../../services/liveApi';
@@ -73,7 +72,6 @@ const Sidebar = ({
         title: 'Quiz & Live Routes',
         items: [
           { name: 'Join Live Quiz', href: '/live/join', routePath: '/live/join', matchRegex: /^\/live\/(join|waiting|quiz)/, icon: Zap },
-          { name: 'Live Result', href: '/live/join', routePath: '/live/result/:sessionId', matchRegex: /^\/live\/result\/[^/]+$/, icon: TrendingUp },
         ],
       },
     ],

@@ -45,8 +45,8 @@ export default function AdminRegister() {
         confirmPassword: data.confirmPassword,
         adminKey: (data.adminKey || '').trim(),
       });
-      toast.success('Administrator account created successfully!');
-      navigate('/admin', { replace: true });
+      toast.success('Administrator account created successfully! Please sign in to continue.');
+      navigate('/admin/login', { replace: true });
     } catch (error) {
       const errorMessage = error.response?.data?.errors?.[0]?.message || error.response?.data?.message || 'Admin registration failed';
       setLocalError(errorMessage);
