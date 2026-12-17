@@ -24,7 +24,7 @@ export default defineConfig({
   workers: 1,
   timeout: 60000,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'list',
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL: 'http://localhost:5173',
@@ -61,11 +61,31 @@ export default defineConfig({
     //   use: { ...devices['Desktop Chrome'], channel: 'chrome' },
     // },
 
-  /* Run your local dev server before starting the tests */
-  // webServer: {
-  //   command: 'npm run start',
-  //   url: 'http://localhost:3000',
-  //   reuseExistingServer: !process.env.CI,
-  // },
+  /* Start backend API and frontend dev server before running the tests */
+  webServer: [
+    {
+      command: 'node server.js',
+      cwd: './server',
+      port: 5000,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120 * 1000,
+      env: {
+        PORT: process.env.PORT || '5000',
+        CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
+        MONGODB_URI: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/quizify',
+        JWT_SECRET: process.env.JWT_SECRET || 'quizify_dev_secret_key_change_in_production',
+        RATE_LIMIT_MAX: process.env.RATE_LIMIT_MAX || '1000',
+        DEFAULT_ADMIN_EMAIL: process.env.DEFAULT_ADMIN_EMAIL || 'admin@quizify.com',
+        DEFAULT_ADMIN_PASSWORD: process.env.DEFAULT_ADMIN_PASSWORD || 'AdminQuizify@2026',
+        ADMIN_REGISTER_KEY: process.env.ADMIN_REGISTER_KEY || 'QuizifyAdmin@2026',
+      },
+    },
+    {
+      command: 'npm run dev --workspace=client -- --port 5173 --strictPort',
+      port: 5173,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120 * 1000,
+    },
+  ],
 });
 

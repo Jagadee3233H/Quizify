@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle, Users, Zap, BarChart3, Shield, BookOpen, Trophy } from 'lucide-react';
-import Header from '../components/layout/Header';
+import { ArrowRight, Users, Zap, BarChart3, Shield, BookOpen, Trophy, Moon, Sun } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
 import Button from '../components/ui/Button';
 
 const features = [
@@ -44,24 +44,46 @@ const stats = [
 ];
 
 export default function Landing() {
+  const { theme, toggleTheme } = useTheme();
+
   return (
-    <div className="min-h-screen transition-colors duration-200">
-      <Header />
+    <div className="min-h-screen transition-colors duration-200 relative">
       {/* Hero Section */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-5" />
 
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-32">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="absolute top-5 right-5 z-20 p-2.5 rounded-xl bg-white/90 dark:bg-[#160C0F]/90 border border-primary-100 dark:border-primary-900/50 text-gray-600 dark:text-gray-300 hover:bg-primary-50 dark:hover:bg-primary-950/50 hover:text-primary-600 transition-all duration-200 active:scale-90 shadow-sm"
+          aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+        >
+          {theme === 'light' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+        </button>
+
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
           <div className="text-center max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium mb-8 shadow-sm">
-              <span className="relative flex h-2 w-2">
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-gray-500"></span>
-              </span>
-              New: Live Quiz Competitions Now Available!
+            <div className="inline-flex items-center justify-center gap-3.5 sm:gap-4 mb-6">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#5B0A14] via-[#E11D3A] to-[#FF4757] shadow-ruby-glow flex items-center justify-center">
+                <svg className="w-8 h-8 sm:w-9 sm:h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+              </div>
+              <h1 className="text-5xl sm:text-7xl lg:text-8xl font-display font-extrabold tracking-tight leading-[1.15] pb-1 bg-gradient-to-r from-[#5B0A14] via-[#E11D3A] to-[#FF4757] dark:from-white dark:via-[#FFA3AE] dark:to-[#FF4757] bg-clip-text text-transparent">
+                Quizify
+              </h1>
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-bold text-gray-900 dark:text-white mb-6">
+            <div className="mb-6">
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium shadow-sm">
+                <span className="relative flex h-2 w-2">
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-gray-500"></span>
+                </span>
+                New: Live Quiz Competitions Now Available!
+              </div>
+            </div>
+            <h2 className="text-2xl sm:text-4xl lg:text-5xl font-display font-bold text-gray-900 dark:text-white mb-6">
               Interactive Learning Through Quizzes
-            </h1>
+            </h2>
             <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-300 mb-10 max-w-2xl mx-auto">
               Create engaging quizzes, host live competitions, track student performance, and make learning fun and interactive with Quizify.
             </p>

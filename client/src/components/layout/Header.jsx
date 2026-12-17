@@ -63,7 +63,8 @@ const Header = ({ variant = 'default', onSidebarOpen }) => {
 
   const userNavItems = navigation.filter(
     (item) =>
-      (!isAuthenticated || item.roles.includes(user?.role)) &&
+      isAuthenticated &&
+      item.roles.includes(user?.role) &&
       !(inDashboard && item.name === 'Dashboard')
   );
 
