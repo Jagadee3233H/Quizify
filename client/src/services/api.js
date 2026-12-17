@@ -18,18 +18,8 @@ export const resolveApiUrl = () => {
 };
 
 export const API_URL = resolveApiUrl();
-const SLOW_NETWORK_THRESHOLD_MS = 1200;
-
 const networkListeners = new Set();
 let pendingCount = 0;
-let slowTimer = null;
-let hideTimer = null;
-
-const isSlowEffectiveType = () => {
-  if (typeof navigator === 'undefined') return false;
-  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  return conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g';
-};
 
 let networkState = {
   isSlow: false,
@@ -44,44 +34,12 @@ const emitNetworkState = (patch) => {
 
 const onRequestStart = () => {
   pendingCount += 1;
-  if (hideTimer) {
-    clearTimeout(hideTimer);
-    hideTimer = null;
-  }
-
-  if (isSlowEffectiveType()) {
-    emitNetworkState({ isSlow: true });
-    return;
-  }
-
-  if (!slowTimer && !networkState.isSlow) {
-    slowTimer = setTimeout(() => {
-      slowTimer = null;
-      if (pendingCount > 0) {
-        emitNetworkState({ isSlow: true });
-      }
-    }, SLOW_NETWORK_THRESHOLD_MS);
-  }
+  emitNetworkState({});
 };
 
 const onRequestEnd = () => {
   pendingCount = Math.max(0, pendingCount - 1);
-  if (pendingCount === 0) {
-    if (slowTimer) {
-      clearTimeout(slowTimer);
-      slowTimer = null;
-    }
-    if (networkState.isSlow) {
-      hideTimer = setTimeout(() => {
-        hideTimer = null;
-        if (pendingCount === 0) {
-          emitNetworkState({ isSlow: false });
-        }
-      }, 250);
-    } else {
-      emitNetworkState({ isSlow: false });
-    }
-  }
+  emitNetworkState({});
 };
 
 if (typeof window !== 'undefined') {
